@@ -464,3 +464,58 @@ service). Detailed evidence remains in the private evidence location.
 - [x] `status.php` returns `200`, WebDAV `401` without a session and the
       OIDC login redirects to Keycloak (`303`).
 - [x] Cron ran after the deployment (19:10 UTC); platform status passes.
+
+## External Libraries Migration (SFTP to Local)
+
+Approved by the project owner on 2026-12-02 as a Platform Enhancement ahead
+of Sprint 021.
+
+Finding: the two group libraries were admin external storages of type SFTP to
+the platform host on port 22, authenticated with global credentials of the
+host `root` account. The configuration had been made in the Nextcloud UI,
+outside the repository. A compromise of the published Nextcloud would expose
+the host `root` password, which was also stored, encrypted, in the Nextcloud
+database and therefore in every backup. Sprint 021 (key-only SSH, no `root`
+login, no container access to host SSH) would have broken both libraries.
+
+The cron background scan (`ScanFiles`) failed on both storages on every run
+with `Login failed` (about 194 log entries per day), while
+`occ files_external:verify` and a manual `occ files:scan` of the same paths
+succeeded. Migrating to Local storage removes the SSH connection, so the
+cause was not pursued further.
+
+State before the migration, read on 2026-12-02: no share, tag, favorite or
+comment references a file on the SFTP storages; Nextcloud server-side
+encryption is disabled; the libraries hold about 237 GB and 1.2 million files
+(private) and 113 GB and 12,000 files (family), owned by `root` and readable
+by other users except two folders and three files in the private library.
+
+Decision: read-write container mounts, because users add files through the
+Nextcloud UI. `www-data` gets access through ACLs without changing owner or
+mode, and scheduled read-only Btrfs snapshots of the NAS share are the
+recovery path against deletion or encryption through a compromised Nextcloud.
+A read-only mount and a read-only mount with a writable inbox were considered
+and rejected, because they prevent or complicate uploads through the UI.
+
+One-time migration, after the host requirements in the README are in place
+and the private library paths are set:
+
+1. Deploy the revision with the library mounts:
+   `./operation/compose.sh nextcloud up -d`.
+2. Confirm that `www-data` can list, create and delete a test file in both
+   container paths.
+3. Record the mount identifiers, mount points, groups and options of the SFTP
+   storages from `occ files_external:list`, without passwords.
+4. Delete both SFTP storages with `occ files_external:delete <id> --yes`.
+5. Create the Local storages with the same mount points, groups and options,
+   as in the README.
+6. Remove the stored global credentials (`password::global` for the empty
+   user) through the credentials manager.
+7. Remove the cache of the deleted storages with `occ files:cleanup`, then
+   scan the new storages.
+8. After the next cron run, confirm that no `Login failed` is logged and that
+   the owner can browse and upload in both libraries.
+9. The project owner changes the host `root` password.
+
+Rollback: delete the Local storages and revert the compose revision. The
+library data is never moved, so it remains intact on the NAS.

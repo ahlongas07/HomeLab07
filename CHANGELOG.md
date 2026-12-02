@@ -2,6 +2,14 @@
 
 ### Security
 
+- Replace the two Nextcloud group libraries, configured in the UI as SFTP
+  storages to the platform host with the host `root` credentials, with Local
+  external storage on read-write container mounts (`NEXTCLOUD_LIBRARY_*`).
+  `www-data` gets access through ACLs and scheduled Btrfs snapshots of the
+  NAS share protect the libraries. Nextcloud no longer stores host
+  credentials or connects to host SSH, which also stops about 194 `Login
+  failed` log entries per day from the cron background scan and keeps the
+  libraries working under Sprint 021.
 - Restrict the Keycloak administration console and Admin REST API to the LAN:
   the public identity route answers `403` under `/admin`, and a new Caddy LAN
   administration site (`sites/admin-lan.caddy`) serves them on port 9443,

@@ -174,3 +174,20 @@ engine warning is expected until the plugin declares Node.js 26.
 Rollback restores the previous private image pin; the persistent root keeps
 working with core 2.5.0, which the entrypoint reinstalls for the older date
 tag.
+
+Target result (2026-12-02, recreated at 14:58 UTC, about 30 seconds of
+downtime). Detailed evidence remains in the private evidence location.
+
+- [x] Recovery point: platform backup completed successfully at 14:43 UTC.
+- [x] Baseline inventory recorded before the change; the private image pin
+      was changed with a dated copy of the previous file.
+- [x] `operation/homebridge-storage-check.sh` passes with the new image.
+- [x] Runtime `homebridge/homebridge@sha256:8cbf2227…`, healthy, no
+      restarts; host network, not privileged.
+- [x] Node.js 26.13.1, Homebridge core 2.5.1; the camera plugin loads with
+      the expected engine warning, the primary bridge and the camera child
+      bridge start with their existing identities and every camera accessory
+      is published; platform status passes.
+- [x] Owner checks confirmed by the project owner on 2026-12-02: the
+      accessories work from the Home app without re-pairing; the mDNS
+      coexistence warning has no visible effect.

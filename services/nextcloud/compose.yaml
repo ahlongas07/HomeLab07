@@ -26,6 +26,8 @@ services:
       - ${NEXTCLOUD_ROOT:?NEXTCLOUD_ROOT is required}/html:/var/www/html
       - ${NEXTCLOUD_ROOT:?NEXTCLOUD_ROOT is required}/data:/var/www/html/data
       - ../landing-page/html/assets:/opt/homelab07-branding:ro
+      - ${NEXTCLOUD_LIBRARY_PRIVATE_PATH:?NEXTCLOUD_LIBRARY_PRIVATE_PATH is required}:/mnt/homelab07/library-private
+      - ${NEXTCLOUD_LIBRARY_FAMILY_PATH:?NEXTCLOUD_LIBRARY_FAMILY_PATH is required}:/mnt/homelab07/library-family
     networks:
       - homelab07-internal
       - homelab07-proxy
@@ -49,6 +51,8 @@ services:
     volumes:
       - ${NEXTCLOUD_ROOT:?NEXTCLOUD_ROOT is required}/html:/var/www/html
       - ${NEXTCLOUD_ROOT:?NEXTCLOUD_ROOT is required}/data:/var/www/html/data
+      - ${NEXTCLOUD_LIBRARY_PRIVATE_PATH:?NEXTCLOUD_LIBRARY_PRIVATE_PATH is required}:/mnt/homelab07/library-private
+      - ${NEXTCLOUD_LIBRARY_FAMILY_PATH:?NEXTCLOUD_LIBRARY_FAMILY_PATH is required}:/mnt/homelab07/library-family
     networks:
       - homelab07-internal
 
