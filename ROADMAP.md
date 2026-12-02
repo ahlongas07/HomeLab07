@@ -20,6 +20,8 @@ The README links here instead of maintaining a separate sprint summary.
 | Platform Enhancement — Keycloak 26.8.2 Java4Shell image rebuild | Complete — target validation 2026-11-19 | None. |
 | Platform Enhancement — MariaDB 11.4.13 image rebuild | Complete — target validation 2026-11-19 | None. |
 | Platform Enhancement — Landing page Nginx 1.30.7 security update | Complete — target validation 2026-11-24 | None. |
+| Platform Enhancement — MariaDB 11.4.14 security update | Implemented 2026-12-02 — target deployment pending | Take the recovery point, deploy and confirm every database consumer reconnects. |
+| Platform Enhancement — Homebridge 2026-11-30 image update | Implemented 2026-12-02 — target deployment pending | Change the private image pin, deploy and confirm bridges, cameras and HomeKit control. |
 | Platform Enhancement — Nextcloud 33.0.11 Debian 13.8 image rebuild | Complete — target validation 2026-11-27 | None. |
 | Platform Enhancement — Nextcloud 33.0.11 image rebuild | Complete — target validation 2026-11-24 | None. |
 | Platform Enhancement — Nextcloud 33.0.11 security update | Complete — target validation 2026-11-17 | None for the update; account and exposure mitigations from the private review remain unapproved. |

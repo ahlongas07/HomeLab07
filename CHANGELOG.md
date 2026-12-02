@@ -174,6 +174,19 @@
 
 ### Changed
 
+- Update the shared MariaDB from 11.4.13 to 11.4.14 pinned by digest
+  (`sha256:221c31c8…`, amd64 `sha256:27531ed8…`): an LTS maintenance release
+  with 13 upstream CVE fixes (three rated 7.4–7.5). Its behavior changes
+  (PROXY protocol header validation, X509 issuer and subject matching,
+  `caching_sha2_password` length limit, binlog virtual columns, Galera
+  protocol) do not apply: binary logging, PROXY protocol, Galera and
+  certificate-bound accounts are not used, every account uses
+  `mysql_native_password` and every table is InnoDB.
+- Update the Homebridge image, pinned privately by digest, from the stable
+  `2026-11-02` to the `2026-11-30` release: Node.js 26.13.1, Homebridge core
+  2.5.1 and UI 5.30.2. Fixable findings drop from 39 critical and 672 high to
+  0 critical and 1 high. The camera plugin, which declares Node.js up to 24,
+  loaded and published every camera in an isolated rehearsal.
 - Update the Nextcloud 33.0.11 pin to the 2026-11-24 rebuild of the same tag
   (`sha256:73d52a6c…`, amd64 `sha256:dac919ea…`) on Debian 13.8: OpenSSL
   3.5.9, glibc, Kerberos, nghttp2, FreeType, rsync and patch updates; the
