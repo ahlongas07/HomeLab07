@@ -20,7 +20,7 @@ The README links here instead of maintaining a separate sprint summary.
 | Platform Enhancement — Keycloak 26.8.2 Java4Shell image rebuild | Complete — target validation 2026-11-19 | None. |
 | Platform Enhancement — MariaDB 11.4.13 image rebuild | Complete — target validation 2026-11-19 | None. |
 | Platform Enhancement — Landing page Nginx 1.30.7 security update | Complete — target validation 2026-11-24 | None. |
-| Platform Enhancement — Nextcloud external libraries (SFTP to Local) | Implemented 2026-12-02 — target migration pending | Apply the ACLs and snapshot schedule, set the private library paths, run the migration and change the host `root` password. |
+| Platform Enhancement — Nextcloud external libraries (SFTP to Local) | Migrated 2026-12-02 — owner checks pending | Upload a test file in both libraries, confirm the snapshot schedule and change the host `root` password. |
 | Platform Enhancement — MariaDB 11.4.14 security update | Complete — target validation 2026-12-02 | None. |
 | Platform Enhancement — Homebridge 2026-11-30 image update | Complete — target validation 2026-12-02 | None. |
 | Platform Enhancement — Nextcloud 33.0.11 Debian 13.8 image rebuild | Complete — target validation 2026-11-27 | None. |

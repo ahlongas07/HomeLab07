@@ -519,3 +519,28 @@ and the private library paths are set:
 
 Rollback: delete the Local storages and revert the compose revision. The
 library data is never moved, so it remains intact on the NAS.
+
+Target result (2026-12-02, Nextcloud recreated at 17:09 UTC, about 30
+seconds without service). Detailed evidence remains in the private evidence
+location.
+
+- [x] Host ACLs for `www-data` present on both libraries; private library
+      paths set; Compose renders.
+- [x] `www-data` lists, creates and deletes a test file in both container
+      paths from the web and cron containers.
+- [x] Both SFTP storages deleted; Local storages created with the same mount
+      points, groups and options (previews on, sharing off, check changes on
+      every access); `occ files_external:verify` reports `ok` for both.
+- [x] Stored global credentials removed (`oc_storages_credentials` empty);
+      the four SFTP storage records and their file cache removed.
+- [x] Cron ran at 17:15 UTC with no `Login failed` and no other error;
+      platform status passes.
+- [x] Family library scanned (12,037 entries). Eleven files with
+      macOS-decomposed (NFD) names are reported as inaccessible, as with the
+      previous SFTP storage, because Mac encoding compatibility stays off.
+- [x] The first private library scan stopped on a database deadlock with the
+      concurrent cron background scan and was restarted.
+- [ ] Private library scan completed.
+- [ ] Owner checks: browse and upload a test file in both libraries from the
+      Nextcloud UI; snapshot schedule of the NAS share confirmed; host `root`
+      password changed.
