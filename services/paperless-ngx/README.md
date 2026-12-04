@@ -60,8 +60,10 @@ cp services/paperless-ngx/.env.example \
   ../HomeLab07.private/env/paperless-ngx.env
 ```
 
-Replace every placeholder privately. Choose UID/GID values that can write to
-the Rockstor paths. The baseline enables 60-second consumer polling through
+Replace every placeholder privately. `PAPERLESS_UID` and `PAPERLESS_GID` are
+the user the container runs as; every file under the Paperless `data`,
+`media`, `consume` and `export` paths must be owned by them, because the
+container does not change ownership at start. The baseline enables 60-second consumer polling through
 `PAPERLESS_CONSUMER_POLLING_INTERVAL` because NAS filesystems may not expose
 reliable inotify events. Paperless-ngx 3 ignores the former
 `PAPERLESS_CONSUMER_POLLING` name.
@@ -312,6 +314,22 @@ artifact, not a replacement for the consistent platform recovery point.
   separate [Paperless Medical Sync](../paperless-medical-sync/README.md)
   service. Every exam must have an owner.
 
+Container baseline (Sprint 021):
+
+- Starts directly as `PAPERLESS_UID:PAPERLESS_GID` instead of starting its
+  init as root, so it needs no capability: `cap_drop: ALL` and no `cap_add`,
+  with `no-new-privileges`. In this mode the image skips user remapping,
+  ownership changes and bytecode compilation, and cannot install extra OCR
+  languages at start; the default Spanish and English languages are part of
+  the image.
+- `mem_limit: 2g` and `pids_limit: 256`. Observed usage on the target host is
+  about `810 MiB` and `29` processes. In rehearsal, the OCR of an 80-page
+  scanned document peaked at about `1 GiB` of process memory.
+- Exception: the root file system stays writable (`read_only` is not set).
+  OCR works in `/tmp`, which reached about `830 MiB` for that document and
+  grows with page count and resolution. A `tmpfs` `/tmp` would count against
+  the memory limit and fail large documents once full.
+
 ## Related Sprint
 
 - Sprint 006 — Paperless-ngx
@@ -320,3 +338,4 @@ artifact, not a replacement for the consistent platform recovery point.
 - Platform Enhancement — Paperless-ngx 3 upgrade
 - Sprint 015 — Medical Records Ingestion (`PAPERLESS_IGNORE_DATES`)
 - SPIKE-002 — Identity Source of Truth and SSO Experience
+- Sprint 021 — Host and Container Hardening

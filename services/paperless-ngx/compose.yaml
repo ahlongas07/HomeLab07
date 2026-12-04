@@ -3,8 +3,15 @@ services:
     image: ghcr.io/paperless-ngx/paperless-ngx:3.4.1@sha256:1a08d8dfc2b51a08de09652dd86ad4d0c611c362382f944533ad38b73125fbc4
     container_name: homelab07-paperless-ngx
     restart: unless-stopped
+    # Starts directly as the Paperless user; the image skips its root-only
+    # init steps (user remapping and ownership changes).
+    user: "${PAPERLESS_UID:?PAPERLESS_UID is required}:${PAPERLESS_GID:?PAPERLESS_GID is required}"
+    cap_drop:
+      - ALL
     security_opt:
       - no-new-privileges:true
+    mem_limit: 2g
+    pids_limit: 256
     environment:
       PAPERLESS_REDIS: ${PAPERLESS_REDIS_URL:-redis://homelab07-valkey:6379/1}
       PAPERLESS_REDIS_PREFIX: ${PAPERLESS_REDIS_PREFIX:-paperless}
@@ -33,8 +40,6 @@ services:
       PAPERLESS_CONSUMER_POLLING_INTERVAL: ${PAPERLESS_CONSUMER_POLLING_INTERVAL:-60}
       PAPERLESS_CONSUMER_DELETE_DUPLICATES: ${PAPERLESS_CONSUMER_DELETE_DUPLICATES:-true}
       PAPERLESS_EMPTY_TRASH_DIR: /usr/src/paperless/media/trash
-      USERMAP_UID: ${PAPERLESS_UID:?PAPERLESS_UID is required}
-      USERMAP_GID: ${PAPERLESS_GID:?PAPERLESS_GID is required}
       PAPERLESS_WEBSERVER_WORKERS: ${PAPERLESS_WEBSERVER_WORKERS:-1}
       PAPERLESS_TASK_WORKERS: ${PAPERLESS_TASK_WORKERS:-1}
       PAPERLESS_THREADS_PER_WORKER: ${PAPERLESS_THREADS_PER_WORKER:-1}

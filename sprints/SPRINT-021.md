@@ -503,3 +503,22 @@ Sprint complete.
     capability; `CapDrop=[ALL]`, no `CapAdd`, `no-new-privileges`, memory
     `1536m` and PID limit `512`. Maximum heap `1076 MiB`. Usage after start:
     about `562 MiB` and `52` processes.
+- `paperless-ngx`, rehearsed 2026-12-04 in disposable containers on an
+  internal disposable network with a disposable Valkey, SQLite and empty
+  volumes; production data was not used. Every file under the production
+  `data`, `media`, `consume` and `export` paths is already owned by
+  `PAPERLESS_UID:PAPERLESS_GID`, so the container starts as that user and
+  the image's non-root mode skips user remapping and ownership changes. With
+  `cap_drop: ALL`, no `cap_add` and `no-new-privileges`, the process has no
+  effective, permitted or bounding capability; migrations, upload through the
+  API, Spanish and English OCR, the archive PDF and the thumbnail work. The
+  `tesseract` "Error during processing" log line appears with and without the
+  baseline and already appears in production logs from 2026-10-21; it does
+  not stop the document.
+- `paperless-ngx`, read-only root file system rejected with the project
+  owner's approval on 2026-12-04: it works with `S6_READ_ONLY_ROOT=1` and
+  `tmpfs` mounts on `/run` (which must allow execution) and `/tmp`, but the
+  OCR of an 80-page scanned document used about `830 MiB` of `/tmp` and
+  `1.8 GiB` of memory including that `tmpfs`; the largest production document
+  has 73 pages and more than twice that file size. `/tmp` stays on disk and
+  the limit is `mem_limit: 2g`, `pids_limit: 256`.
