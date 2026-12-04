@@ -457,3 +457,19 @@ Sprint complete.
   - HH-09: `CapDrop=[ALL]`, no `CapAdd`, `no-new-privileges`, memory
     `64m` and PID limit `32`.
   - HH-10: runs as UID `101`; read-only root file system; nginx `1.30.7`.
+- `mariadb`, rehearsed 2026-12-04 in disposable containers with disposable
+  volumes; production data was not used. Every file under the production
+  data root is already owned by UID `999`, so the server runs as that user
+  from the start (`user: "999:999"`) with `cap_drop: ALL`, no `cap_add`,
+  `no-new-privileges`, `mem_limit: 1g` and `pids_limit: 256`. The process has
+  no effective, permitted or bounding capability. Initialization, a restart
+  on existing data, `healthcheck.sh`, the backup's `mariadb-dump` command and
+  socket access through `docker exec` work. Usage: about `156 MiB` and `13`
+  threads.
+- `mariadb`, read-only root file system rejected with the project owner's
+  approval on 2026-12-04: with `/tmp` on a `256m` `tmpfs`, a query that
+  needs a large on-disk temporary table fails with `Index is corrupted`; the
+  same query passes with `/tmp` on disk and on a `1g` `tmpfs`. Production
+  creates on-disk temporary tables routinely, their size cannot be bounded,
+  and `tmpfs` usage counts against the memory limit. The README records the
+  exception.

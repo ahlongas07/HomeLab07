@@ -253,6 +253,29 @@ Do not expose MariaDB directly to the public network.
 
 Do not commit database dumps, credentials, certificates, or environment-specific storage paths.
 
+Container baseline (Sprint 021):
+
+- Starts directly as the image's `mysql` user (`user: "999:999"`), so the
+  entrypoint never runs as root and needs no capability: `cap_drop: ALL` and
+  no `cap_add`, with `no-new-privileges`. The image entrypoint only needs root
+  to change the owner of data files; every file under the data root is owned
+  by UID `999`. Restored or copied data files must keep that owner, or the
+  server cannot open them.
+- `mem_limit: 1g` and `pids_limit: 256`. Observed usage on the target host is
+  about `212 MiB` and `19` threads, with a peak of `19` connections; the
+  InnoDB buffer pool is `128 MiB` and `max_connections` is `151`.
+- Exception: the root file system stays writable (`read_only` is not set).
+  MariaDB writes on-disk temporary tables to `/tmp`, and their size cannot be
+  bounded in advance. A `tmpfs` `/tmp` fails queries once it is full
+  (`Index is corrupted` in rehearsal with `256m`) and counts against the
+  memory limit, which could stop the shared database. Running as UID `999`
+  without capabilities already prevents writes to the image's system paths.
+- The server log reports that `io_uring` is not permitted by the host kernel
+  and falls back to the default I/O method; this was already the case before
+  the baseline.
+
 ---
 
 ## Related Sprint
+
+- Sprint 021 – Host and Container Hardening
