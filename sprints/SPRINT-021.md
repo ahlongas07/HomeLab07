@@ -448,3 +448,12 @@ Sprint complete.
   attempt without `tmpfs` ownership failed at start (`mkdir()` permission
   denied on the nginx cache), which the owned `tmpfs` mounts fix. The
   rehearsal container was removed. The Caddy route now targets port `8080`.
+- `landing-page`, deployed 2026-12-04 from `main` with `compose.sh up -d`,
+  then a Caddy reload. The public route returned `502` for about 20 seconds
+  between the two steps, as planned; no error after the reload.
+  - HH-08: the page returns `200` at the origin and through the public
+    route, with the security headers; assets keep their cache headers;
+    `operation/status.sh` passes.
+  - HH-09: `CapDrop=[ALL]`, no `CapAdd`, `no-new-privileges`, memory
+    `64m` and PID limit `32`.
+  - HH-10: runs as UID `101`; read-only root file system; nginx `1.30.7`.
