@@ -477,6 +477,18 @@ Container baseline (Sprint 021):
   `can't set groups` and never runs the job. It drops every capability except
   `SETUID` and `SETGID`, and `no-new-privileges` stays on. Without
   `DAC_OVERRIDE`, root in this container cannot bypass file permissions.
+- Migration from a root start, done once on 2026-12-04: the entrypoint's
+  `/var/www/html/nextcloud-init-sync.lock`, left owned by root by earlier
+  starts, blocks a non-root start (`cannot create ... Permission denied`, the
+  container restarts in a loop). Remove it as `www-data` before the first
+  non-root start; the entrypoint recreates it owned by UID `33`:
+
+  ```bash
+  docker exec -u www-data homelab07-nextcloud rm /var/www/html/nextcloud-init-sync.lock
+  ```
+
+  Every other file in the application and data trees must stay owned by UID
+  `33`.
 - The external libraries keep working unchanged: every process that reads
   or writes them already runs as UID `33`, which the host ACLs grant.
 - Limits: `mem_limit: 2g` and `pids_limit: 256` for `nextcloud`, `mem_limit:

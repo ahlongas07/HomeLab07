@@ -558,3 +558,27 @@ Sprint complete.
     `cron.php`. As root with `cap_drop: ALL` plus `SETUID` and `SETGID` and
     `no-new-privileges`, it runs `cron.php` as `www-data` and `lastcron`
     advances.
+- `nextcloud` and `nextcloud-cron`, first deployment 2026-12-04 at 16:34:
+  failed. The web container restarted in a loop with `cannot create
+  /var/www/html/nextcloud-init-sync.lock: Permission denied`: earlier root
+  starts had left the entrypoint's lock file owned by root, which the
+  disposable rehearsal volumes did not have. The previous compose revision
+  was started from Git (`git show HEAD~1`) into a temporary file without
+  changing the checkout; Nextcloud was healthy again at 16:35:47, about
+  70 seconds of outage. The lock file was the only file in the application
+  tree not owned by UID `33`; the data tree had none.
+- `nextcloud` and `nextcloud-cron`, deployed again 2026-12-04 at 16:39 with
+  the project owner's approval, after removing the lock file as `www-data`:
+  healthy 6 seconds after the recreate; the entrypoint recreated the lock
+  file owned by UID `33`. The README records this one-time migration step.
+  - HH-08 (agent part): `status.php` and the login page answer `200` on the
+    public route; PHP sessions use Valkey and `config.php` keeps Valkey for
+    cache and locking; both external storages are `Local`, pass
+    `files_external:verify`, and UID `33` creates and deletes a test file in
+    each library through the host ACLs; `cron.php` ran at 16:40 as
+    `www-data`; `operation/status.sh` passes.
+  - HH-09: the web container runs as UID `33` with no capability,
+    `CapDrop=[ALL]`, no `CapAdd`, memory `2g` and PID limit `256`; the cron
+    container runs as root with only `SETUID` and `SETGID` effective, memory
+    `1g` and PID limit `64`; both have `no-new-privileges`. Usage after
+    start: about `113 MiB` and `7` processes for the web container.
