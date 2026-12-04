@@ -92,6 +92,27 @@ docker exec --user www-data homelab07-nextcloud \
 The setting is stored in `config.php` on the application volume and is part of
 the backup. Brute-force protection and logs then see each visitor.
 
+Valkey (Redis protocol) holds the distributed cache, file locking and PHP
+sessions. The cache and locking settings live in `config.php` on the
+application volume; PHP sessions use the versioned
+`php/redis-session.ini`, mounted read-only. `REDIS_HOST` is deliberately not
+set: with it, the image entrypoint rewrites that file at every start, which
+fails because the container runs as `www-data` (Sprint 021).
+
+New installation only: without `REDIS_HOST`, a new Nextcloud instance does not
+configure Redis by itself. After the first start, set it once:
+
+```bash
+occ() { docker exec --user www-data homelab07-nextcloud php occ "$@"; }
+occ config:system:set redis host --value=homelab07-valkey
+occ config:system:set redis port --value=6379 --type=integer
+occ config:system:set memcache.distributed --value='\OC\Memcache\Redis'
+occ config:system:set memcache.locking --value='\OC\Memcache\Redis'
+```
+
+A restore does not need this step, because `config.php` comes from the
+backup.
+
 Create `${NEXTCLOUD_ROOT}/html` and `${NEXTCLOUD_ROOT}/data` on the dedicated
 Rockstor share. Do not point either path at OwnCloud data or an existing NAS
 share.
@@ -439,8 +460,33 @@ are not performed by this repository change.
 - External libraries use Local storage through container mounts; Nextcloud
   stores no host credentials and makes no SSH connection to the host.
 - The service has no direct public port.
-- `no-new-privileges` is applied to both containers and must be verified for
-  compatibility during initialization.
+- `no-new-privileges` is applied to both containers.
+
+Container baseline (Sprint 021):
+
+- `nextcloud` starts directly as `www-data` (`user: "33:33"`) with
+  `cap_drop: ALL` and no `cap_add`. `REDIS_HOST` is not set and the PHP
+  session file is versioned (see Configuration), because the entrypoint
+  cannot write the PHP configuration directory as `www-data`. Apache binds port `80` through the
+  network-namespaced sysctl `net.ipv4.ip_unprivileged_port_start: 0`, which
+  applies only inside the container. The image entrypoint supports a non-root
+  start, including installation and upgrades, because the application and
+  data trees are owned by UID `33`.
+- `nextcloud-cron` keeps `busybox crond` as root, because `crond` must switch
+  to `www-data` to run `cron.php`; as a non-root user it fails with
+  `can't set groups` and never runs the job. It drops every capability except
+  `SETUID` and `SETGID`, and `no-new-privileges` stays on. Without
+  `DAC_OVERRIDE`, root in this container cannot bypass file permissions.
+- The external libraries keep working unchanged: every process that reads
+  or writes them already runs as UID `33`, which the host ACLs grant.
+- Limits: `mem_limit: 2g` and `pids_limit: 256` for `nextcloud`, `mem_limit:
+  1g` and `pids_limit: 64` for `nextcloud-cron`. Observed usage on the target
+  host is about `190 MiB` and `10` processes for the web container and
+  `72 MiB` for the cron container; PHP requests are limited to
+  `PHP_MEMORY_LIMIT`.
+- Exception: the root file systems stay writable (`read_only` is not set).
+  The image entrypoint and PHP write to paths in the image, and the
+  application tree is updated in place on upgrades.
 
 ## Keycloak OIDC PoC
 
@@ -467,3 +513,4 @@ required control and group-to-administrator mapping is not approved.
 - SPIKE-002 — Identity Source of Truth and SSO Experience
 - SPIKE-001 — Collaboration Architecture Evaluation
 - POC-001 — Nextcloud Files Platform Validation
+- Sprint 021 — Host and Container Hardening

@@ -3,8 +3,17 @@ services:
     image: nextcloud:33.0.11-apache@sha256:73d52a6c57497a619120d1fca99d559f09dad52fb5e542051e31ebc66e05c7f3
     container_name: homelab07-nextcloud
     restart: unless-stopped
+    # Starts directly as www-data; the namespaced sysctl lets Apache bind
+    # port 80 inside the container without a capability.
+    user: "33:33"
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+    cap_drop:
+      - ALL
     security_opt:
       - no-new-privileges:true
+    mem_limit: 2g
+    pids_limit: 256
     environment:
       MYSQL_HOST: ${NEXTCLOUD_DB_HOST:-homelab07-mariadb}
       MYSQL_DATABASE: ${NEXTCLOUD_DB_NAME:?NEXTCLOUD_DB_NAME is required}
@@ -14,8 +23,6 @@ services:
       NEXTCLOUD_ADMIN_PASSWORD: ${NEXTCLOUD_ADMIN_PASSWORD:?NEXTCLOUD_ADMIN_PASSWORD is required}
       NEXTCLOUD_DATA_DIR: /var/www/html/data
       NEXTCLOUD_TRUSTED_DOMAINS: ${NEXTCLOUD_TRUSTED_DOMAINS:?NEXTCLOUD_TRUSTED_DOMAINS is required}
-      REDIS_HOST: ${NEXTCLOUD_REDIS_HOST:-homelab07-valkey}
-      REDIS_HOST_PORT: ${NEXTCLOUD_REDIS_PORT:-6379}
       TRUSTED_PROXIES: ${NEXTCLOUD_TRUSTED_PROXIES:?NEXTCLOUD_TRUSTED_PROXIES is required}
       OVERWRITEHOST: ${NEXTCLOUD_OVERWRITE_HOST:?NEXTCLOUD_OVERWRITE_HOST is required}
       OVERWRITEPROTOCOL: ${NEXTCLOUD_OVERWRITE_PROTOCOL:-https}
@@ -26,6 +33,9 @@ services:
       - ${NEXTCLOUD_ROOT:?NEXTCLOUD_ROOT is required}/html:/var/www/html
       - ${NEXTCLOUD_ROOT:?NEXTCLOUD_ROOT is required}/data:/var/www/html/data
       - ../landing-page/html/assets:/opt/homelab07-branding:ro
+      # Redis is configured in config.php; REDIS_HOST is not set because the
+      # entrypoint would try to write this file as www-data.
+      - ./php/redis-session.ini:/usr/local/etc/php/conf.d/redis-session.ini:ro
       - ${NEXTCLOUD_LIBRARY_PRIVATE_PATH:?NEXTCLOUD_LIBRARY_PRIVATE_PATH is required}:/mnt/homelab07/library-private
       - ${NEXTCLOUD_LIBRARY_FAMILY_PATH:?NEXTCLOUD_LIBRARY_FAMILY_PATH is required}:/mnt/homelab07/library-family
     networks:
@@ -42,8 +52,17 @@ services:
     image: nextcloud:33.0.11-apache@sha256:73d52a6c57497a619120d1fca99d559f09dad52fb5e542051e31ebc66e05c7f3
     container_name: homelab07-nextcloud-cron
     restart: unless-stopped
+    # busybox crond runs as root and switches to www-data for each job; it
+    # needs only these two capabilities to do so.
+    cap_drop:
+      - ALL
+    cap_add:
+      - SETUID
+      - SETGID
     security_opt:
       - no-new-privileges:true
+    mem_limit: 1g
+    pids_limit: 64
     entrypoint: /cron.sh
     depends_on:
       nextcloud:

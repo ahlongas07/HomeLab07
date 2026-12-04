@@ -533,3 +533,28 @@ Sprint complete.
     bounding capability; `CapDrop=[ALL]`, no `CapAdd`, `no-new-privileges`,
     memory `2g` and PID limit `256`. Usage after start: about `732 MiB` and
     `23` processes.
+- `nextcloud` and `nextcloud-cron`, rehearsed 2026-12-04 in disposable
+  containers on an internal disposable network with SQLite, a disposable
+  Valkey and empty volumes; production data was not used.
+  - The web container starts directly as UID `33` with `cap_drop: ALL`, no
+    `cap_add`, `no-new-privileges` and the namespaced sysctl
+    `net.ipv4.ip_unprivileged_port_start=0`: installation, a restart on the
+    existing volume, WebDAV upload and the login page work, and every
+    process runs as UID `33` with no capability.
+  - A Local external storage on a folder owned by another user, with the
+    same ACLs as the production libraries, is readable, writable and
+    deletable through WebDAV; new files inherit the ACL. Without the ACLs the
+    folder is denied.
+  - With `REDIS_HOST` set, the non-root start fails (`exit 2`): the image
+    entrypoint cannot write `/usr/local/etc/php/conf.d/redis-session.ini`.
+    Approved by the project owner on 2026-12-04: `REDIS_HOST` and
+    `REDIS_HOST_PORT` are removed, the same session file is versioned and
+    mounted read-only, and cache and locking stay in `config.php`, which
+    already holds the Valkey host and port. Rehearsed: the entrypoint uses
+    its default branch, PHP reports the Redis session handler, and the
+    README commands for a new installation configure the Redis cache and
+    locking.
+  - `busybox crond` as UID `33` fails with `can't set groups` and never runs
+    `cron.php`. As root with `cap_drop: ALL` plus `SETUID` and `SETGID` and
+    `no-new-privileges`, it runs `cron.php` as `www-data` and `lastcron`
+    advances.
