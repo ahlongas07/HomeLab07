@@ -42,8 +42,8 @@ security audit checks that keep all of it verifiable.
   Homebridge child bridge ports are fixed to a documented range so the LAN
   zone can allow them.
 - Disable `rpcbind`, which listens on every interface without an NFS server,
-  and remove the orphan `/etc/docker/daemon.json`, which the NAS management
-  layer does not load.
+  and document how the Docker daemon configuration is produced, so log and
+  storage settings are changed in one place only.
 - Container hardening baseline in `compose.yaml` for the services that lack
   it: `landing-page`, `mariadb`, `keycloak`, `paperless-ngx`, `nextcloud`,
   `nextcloud-cron`, `jellyfin` and `homebridge`: `cap_drop: ALL` with the minimum
@@ -152,9 +152,9 @@ security audit checks that keep all of it verifiable.
 ### HH-R3 — Host services and Docker daemon
 
 - `rpcbind` socket and service are disabled.
-- `/etc/docker/daemon.json` is removed and the procedure names the file the
-  NAS management layer actually loads, so log and storage settings are
-  changed in one place only.
+- `/etc/docker/daemon.json` is kept. The procedure names the file the Docker
+  daemon loads, the file the NAS management layer generates it from, and where
+  a setting is changed.
 
 ### HH-R4 — Container baseline
 
@@ -277,7 +277,7 @@ security audit checks that keep all of it verifiable.
 1. SSH (HH-R1), with the pre-checks, before anything that could interrupt a
    session.
 2. Firewall (HH-R2) rehearsed at runtime, then made permanent; reboot test.
-3. `rpcbind` and the orphan Docker file (HH-R3).
+3. `rpcbind` and the Docker daemon configuration (HH-R3).
 4. Container baseline (HH-R4), one service per commit, each rehearsed with
    the service's functional check.
 5. Data root permissions (HH-R5).
@@ -297,8 +297,8 @@ security audit checks that keep all of it verifiable.
 - Firewall: `systemctl stop firewalld` during the rehearsal; once installed,
   disable and remove the HomeLab07 boot unit and stop `firewalld`. Either returns the host to
   the current state; the staged zone and policy files can then be removed.
-- Host services: re-enable `rpcbind`; the removed Docker file is restored
-  from Git-free backup only if a setting in it proves to be in use.
+- Host services: re-enable `rpcbind`. The Docker daemon files are not
+  changed.
 - Containers: `git revert` of the service commit and `up -d`; no data is
   touched by the baseline.
 - Permissions: restore the previous mode on the data roots.
@@ -331,7 +331,7 @@ Sprint complete.
   operator are refused with `Permission denied (publickey)`; the server
   offers only `publickey` from the LAN and from loopback.
 
-### Host firewall (HH-R2) — in progress
+### Host firewall (HH-R2) — applied 2026-12-04
 
 - 2026-12-03: the Homebridge configuration fixes external accessory ports to
   `52100-52150`. After the restart, Homebridge listens only on the UI, main
@@ -406,3 +406,36 @@ Sprint complete.
     active. Active zones: `homelab07-lan` (default) holds the LAN interface,
     and `docker` holds `docker0` and every Docker bridge. Policies:
     `docker-forwarding` and `hl07-docker-host` are present.
+  - The project owner confirmed that Home app accessories and cameras and the
+    NAS dashboard with live data work after the reboot.
+
+### Host services and Docker daemon (HH-R3) — applied 2026-12-04
+
+- Deviation approved by the project owner on 2026-12-04:
+  `/etc/docker/daemon.json` is kept. It belongs to the Docker package and is
+  unmodified, so a package update would recreate it. The NAS management layer
+  also reads it as the template for the file the Docker daemon loads
+  (`/opt/rockstor/conf/docker-daemon.json`) whenever Docker is configured from
+  its interface. Removing it would drop `selinux-enabled` and the warning log
+  level from the next generated file.
+- 2026-12-04: no unit enabled at boot depends on `rpcbind`; the NFS server
+  and `ypbind` are disabled, and the NFS server starts `rpcbind` on its own if
+  it is enabled later.
+- 2026-12-04: the project owner disabled `rpcbind.socket` and
+  `rpcbind.service` as `root`. `systemctl` warned that the socket was still
+  active while the service was disabled; both were inactive right after.
+- HH-07: both units are `disabled` and `inactive`; nothing listens on port
+  `111`, and a connection from the LAN to port `111` is refused. `dockerd`
+  still loads the management layer's file, and `operation/status.sh` passes.
+
+### Container baseline (HH-R4) — in progress
+
+- `landing-page`, rehearsed 2026-12-04 in a disposable container on
+  `homelab07-proxy` with the new configuration: the unprivileged nginx image
+  at the same nginx version runs as UID `101` on port `8080`, with a read-only
+  root file system, a `tmpfs` on `/tmp`, `cap_drop: ALL` and no `cap_add`,
+  `no-new-privileges`, `mem_limit: 64m` and `pids_limit: 32`. From the Caddy
+  container the page returns `200`, static assets keep their cache headers
+  and a missing path returns `404`. Usage: about `6 MiB` and `5` processes.
+  The rehearsal container was removed. The Caddy route now targets port
+  `8080`.

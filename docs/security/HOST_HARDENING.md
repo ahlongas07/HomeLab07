@@ -482,3 +482,64 @@ before this step, without an outage; the security audit reports it.
 
 - The Homebridge `ports` range can stay; removing it returns the external
   accessories to random ports.
+
+## Host Services and Docker Daemon (HH-R3)
+
+### Expected State
+
+- `rpcbind.socket` and `rpcbind.service` are disabled and inactive; port
+  `111` is closed on every interface. The NFS server stays disabled; if it is
+  enabled later, it starts `rpcbind` on its own.
+- The Docker daemon configuration is left as the NAS management layer
+  produces it:
+
+  | File | Owner | Role |
+  |---|---|---|
+  | `/opt/rockstor/conf/docker-daemon.json` | NAS management layer | The file `dockerd` loads (`--config-file` in `docker.service`) |
+  | `/etc/docker/daemon.json` | Docker package | Template the management layer reads when Docker is configured from its interface; it overrides the data root, storage and log settings and keeps the rest |
+
+  Neither file is edited by hand. The management layer rewrites the loaded
+  file from the template, and a package update restores the template. A
+  change to the daemon settings goes through the management interface.
+
+### Pre-checks
+
+- No enabled unit depends on `rpcbind`:
+
+  ```sh
+  systemctl list-dependencies --reverse rpcbind.socket
+  systemctl is-enabled nfs-server.service ypbind.service
+  ```
+
+  Only `rpcbind.service` and the system targets are listed, and both services
+  are `disabled`.
+- The running daemon uses the management layer's file:
+
+  ```sh
+  ps -o args= -C dockerd
+  ```
+
+### Apply
+
+As `root`:
+
+```sh
+systemctl disable --now rpcbind.socket rpcbind.service
+```
+
+### Verification
+
+| Check | Command | Expected |
+|---|---|---|
+| HH-07 | `systemctl is-enabled rpcbind.socket rpcbind.service` and `systemctl is-active rpcbind.socket rpcbind.service` | `disabled` and `inactive` for both |
+| HH-07 | `ss -tulpn \| grep -E ':111\b'` | No output |
+| HH-07 | From another LAN device, a TCP connection to `<nas>` port `111` | Refused or timed out |
+| Daemon | `ps -o args= -C dockerd` | `--config-file /opt/rockstor/conf/docker-daemon.json` |
+
+### Rollback
+
+```sh
+systemctl enable --now rpcbind.socket rpcbind.service
+```
+
+The Docker daemon files are not changed by this step.

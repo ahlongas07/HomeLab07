@@ -1,7 +1,7 @@
 # HomeLab07 routes. Every route is proxied by Cloudflare.
 
 {$CADDY_LANDING_PAGE_DOMAIN} {
-	import cloudflare_proxied homelab07-landing-page:80
+	import cloudflare_proxied homelab07-landing-page:8080
 }
 
 {$CADDY_NEXTCLOUD_DOMAIN} {

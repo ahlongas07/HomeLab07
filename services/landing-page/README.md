@@ -30,7 +30,8 @@ LAN-only.
 
 ## Technology
 
-- Nginx `1.30.6-alpine` pinned by digest (official stable image)
+- Nginx `1.30.6-alpine`, unprivileged variant (`nginxinc/nginx-unprivileged`),
+  pinned by digest; it runs as UID `101` and listens on `8080`
 - Docker Compose
 - HTML
 - CSS
@@ -69,8 +70,19 @@ docker inspect homelab07-landing-page \
 docker exec homelab07-landing-page nginx -v
 ```
 
-The expected references are `nginx:1.30.6-alpine@sha256:47928bf6…` (the full
-digest is in `compose.yaml`) and `nginx/1.30.6`.
+The expected references are
+`nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4…` (the full digest
+is in `compose.yaml`) and `nginx/1.30.6`.
+
+Confirm the hardening baseline (Sprint 021):
+
+```bash
+docker inspect homelab07-landing-page \
+  --format 'user={{.Config.User}} ro={{.HostConfig.ReadonlyRootfs}} drop={{.HostConfig.CapDrop}} add={{.HostConfig.CapAdd}} opt={{.HostConfig.SecurityOpt}} mem={{.HostConfig.Memory}} pids={{.HostConfig.PidsLimit}}'
+```
+
+The expected values are `user=101`, `ro=true`, `drop=[ALL]`, `add=[]`,
+`no-new-privileges:true`, `mem=67108864` and `pids=32`.
 
 Validate that the rendered page reflects the current platform milestone:
 
@@ -109,7 +121,7 @@ homelab07-proxy
 ```
 
 Caddy publishes this service from `services/caddy/sites/homelab07.caddy`
-(`CADDY_LANDING_PAGE_DOMAIN` → `homelab07-landing-page:80`).
+(`CADDY_LANDING_PAGE_DOMAIN` → `homelab07-landing-page:8080`).
 
 Sprint 003 validated HTTPS publication through the former proxy; Sprint 017
 moved it to Caddy.
@@ -137,6 +149,20 @@ The service must not expose public host ports directly.
 The Landing Page has no persistent runtime state. Sprint 010 protects its
 definition through the repository bundle and source snapshot.
 
+Container baseline (Sprint 021):
+
+- Runs as the image's unprivileged user (UID `101`) and listens on the
+  unprivileged port `8080`, so it needs no capability: `cap_drop: ALL` and no
+  `cap_add`.
+- `no-new-privileges` and a read-only root file system. The only writable
+  path is a `16m` `tmpfs` on `/tmp`, which holds the PID file and the nginx
+  temporary paths. Content and configuration are mounted read-only.
+- `mem_limit: 64m` and `pids_limit: 32`. Observed usage on the target host is
+  about `8 MiB` and `5` processes (one master, one worker per CPU).
+- At start the image's entrypoint reports that it cannot modify
+  `default.conf`; that is expected, because the configuration is mounted
+  read-only and already defines the listener.
+
 ---
 
 ## Sprint
@@ -154,3 +180,4 @@ Implemented during:
 - Sprint 011 – Identity Platform status update
 - Sprint 013 – Observability & Alerting status update
 - Sprint 014 – NAS Command Center status update
+- Sprint 021 – Host and Container Hardening
