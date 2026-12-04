@@ -1,6 +1,6 @@
 # SPRINT-014 — NAS Command Center
 
-**Status:** Implementation complete — target validation pending
+**Status:** Completed — 2026-11-12
 
 **Classification:** Platform Enhancement
 
@@ -66,8 +66,10 @@ probe evidence, failed/unavailable Btrfs collection, plus storage/Rockstor
 collection older than 15 minutes.
 
 Degraded conditions are 80% filesystem, CPU or memory pressure;
-swap more than 50% used when swap exists; a declared service not running; or a
-certificate expiring in 7–30 days. An unsuccessful scrub or one older than 30
+sustained swap-in above 256 pages per second (1 MiB/s) over 15 minutes; a
+declared service not running; or a certificate expiring in 7–30 days. Swap
+occupancy alone is not a condition: the kernel keeps idle pages in swap while
+memory is available (changed on 2026-11-17 from swap more than 50% used). An unsuccessful scrub or one older than 30
 days is also degraded.
 
 With the current evidence, removal of one target from the private probe
@@ -105,6 +107,14 @@ diagnostic area within 15 seconds.
 
 The Sprint is not complete until the target-host exercise and clean recreation
 are recorded without private values in Git.
+
+## Closure record (2026-11-12)
+
+- The owner confirmed that the target-host validation was completed: the four
+  state values were exercised with disposable test evidence, the precedence
+  matrix was confirmed, the operator reached the correct next diagnostic area
+  within 15 seconds and the observability stack was recreated cleanly.
+- Runtime evidence remains outside Git.
 
 ## Rollback
 

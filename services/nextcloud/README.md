@@ -10,6 +10,7 @@ shared HomeLab07 platform.
 - Browser, WebDAV, desktop and mobile file access.
 - File and folder sharing, versions and deleted-file recovery.
 - Administrative filesystem reconciliation through `occ files:scan`.
+- Group access to two NAS libraries through Local external storage.
 - Consumption of shared MariaDB, Valkey and reverse-proxy capabilities.
 
 Nextcloud does not own DNS, TLS, database infrastructure, cache
@@ -19,7 +20,7 @@ infrastructure, backup automation or unrelated NAS shares.
 
 | Capability | Selection |
 |---|---|
-| Application and cron | `nextcloud:33.0.10-apache`, pinned by digest |
+| Application and cron | `nextcloud:33.0.11-apache`, pinned by digest |
 | Database | Shared MariaDB 11.4 |
 | Distributed cache and locking | Shared Valkey 8 |
 | Local cache | APCu from the official image |
@@ -47,7 +48,8 @@ ${NEXTCLOUD_ROOT}/
 └── data/    # user content and Nextcloud data marker
 ```
 
-Both mounts are shared by the web and cron containers. Only the web container
+Both mounts are shared by the web and cron containers, together with the two
+external libraries described below. Only the web container
 joins `homelab07-proxy`; neither service publishes host ports.
 
 ## Configuration
@@ -135,6 +137,58 @@ docker exec --user www-data homelab07-nextcloud \
 
 No application directory may be removed manually.
 
+## External Libraries
+
+Two existing NAS folders are published to Nextcloud groups as Local external
+storage. They hold the original data, so they are not part of the Nextcloud
+data tree or of its backup.
+
+| Library | Private path variable | Container path | Nextcloud group |
+|---|---|---|---|
+| Private | `NEXTCLOUD_LIBRARY_PRIVATE_PATH` | `/mnt/homelab07/library-private` | `private` |
+| Family | `NEXTCLOUD_LIBRARY_FAMILY_PATH` | `/mnt/homelab07/library-family` | `familia` |
+
+The mount points shown to users and the real paths stay in private
+configuration. Users add files through the Nextcloud UI, so both libraries are
+mounted read-write in the web and cron containers. The libraries were
+previously reached over SFTP to the platform host with host credentials stored
+in Nextcloud; that access is removed (see the implementation notes).
+
+Host requirements, applied by the project owner as `root` before deployment:
+
+1. The folders keep their owner and mode; `www-data` (UID 33 in the official
+   image) receives access through ACLs, so file sharing and direct NAS access
+   are unchanged:
+
+   ```bash
+   setfacl -R -m u:33:rwX -m d:u:33:rwX <library-path>
+   ```
+
+2. The NAS share that holds the libraries has scheduled read-only Btrfs
+   snapshots in the NAS management interface, daily with at least seven
+   retained. A compromised Nextcloud can change or delete library files but
+   cannot reach the snapshots, which are the recovery path for the libraries.
+
+Nextcloud configuration, stored in `config.php` and the database on the
+application volume:
+
+```bash
+occ() { docker exec --user www-data homelab07-nextcloud php occ "$@"; }
+occ config:system:set files_external_allow_create_new_local --value=true --type=boolean
+occ files_external:create '<mount-point>' local null::null \
+  -c datadir=/mnt/homelab07/library-private
+occ files_external:applicable --add-group=private <mount-id>
+occ files_external:option <mount-id> previews true
+occ files_external:option <mount-id> enable_sharing false
+occ files_external:option <mount-id> filesystem_check_changes 1
+occ files:scan --path='<user>/files/<mount-point>'
+```
+
+Repeat for the family library with its container path and group. Validate
+that `occ files_external:list` shows only `Local` storages, that `www-data`
+can create and delete a test file in each container path, and that the
+Nextcloud log records no `Login failed` from the cron after the next run.
+
 ## Reverse Proxy
 
 Caddy publishes `CADDY_NEXTCLOUD_DOMAIN` to `homelab07-nextcloud:80` from
@@ -147,8 +201,9 @@ docker exec --user www-data homelab07-nextcloud php occ config:list system
 
 ## Minimal Profile And Branding
 
-The PoC covers Files only. Talk, Mail, Calendar, Contacts, Office, AI,
-External Storage and other optional Hub applications remain out of scope.
+The PoC covers Files only. Talk, Mail, Calendar, Contacts, Office, AI and
+other optional Hub applications remain out of scope. External Storage is used
+only for the two Local libraries above.
 
 The web container mounts the existing version-controlled HomeLab07 assets
 read-only at `/opt/homelab07-branding`. Apply them through supported commands:
@@ -227,6 +282,10 @@ the private configuration through its approved private backup process.
 5. Disable maintenance mode only after the application is restarted.
 
 User files alone are not a complete Nextcloud backup.
+
+The external libraries are outside this backup: they are protected by the
+scheduled snapshots of their NAS share and by the separate backup of that
+share.
 
 ## Restore
 
@@ -377,6 +436,8 @@ are not performed by this repository change.
 - Credentials and environment-specific values remain outside Git.
 - Server-side encryption remains disabled to preserve direct NAS recovery.
 - Nextcloud is the normal writer to its data tree.
+- External libraries use Local storage through container mounts; Nextcloud
+  stores no host credentials and makes no SSH connection to the host.
 - The service has no direct public port.
 - `no-new-privileges` is applied to both containers and must be verified for
   compatibility during initialization.

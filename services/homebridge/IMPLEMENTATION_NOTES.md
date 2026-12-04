@@ -135,3 +135,59 @@ downtime):
 - [x] Owner checks confirmed by the project owner on 2026-11-09: controllers
       discover and control representative accessories, snapshots and live
       view work, and automations continue without re-pairing.
+
+## Image Update (2026-12-02)
+
+Approved by the project owner as an image update only, after the platform
+scan of 2026-12-02. The stable `2026-11-30` image moves Node.js to the 26
+line; the `legacy` variant keeps Node.js 24 but bundles Homebridge core
+1.11.4, a downgrade from 2.5.0, so it was not considered.
+
+| | Current | Target |
+|---|---|---|
+| Stable tag | `2026-11-02` | `2026-11-30` |
+| amd64 digest | `sha256:4bf8e33221bb143de2e1c9e9c42762dc4b465c286425bd3e77f8df82bfd35fcd` | `sha256:8cbf22277c112db7cd761ca31b3a936413c482bd7d81ecfdf026120f59c0dc0b` |
+| Base | Ubuntu 24.04.5 | Ubuntu 24.04.5 |
+| Node.js | 24.22.2 | 26.13.1 |
+| Homebridge UI | 5.30.0 | 5.30.2 |
+| Homebridge core | 2.5.0 | 2.5.1 (HAP 2.3.1) |
+| FFmpeg for Homebridge | 2.2.2 | 2.2.2 |
+
+The image manifest was read on 2026-12-02. As in the previous update, the
+entrypoint rewrites the `homebridge` dependency in `/homebridge/package.json`
+to the bundled core on first start of the new date tag.
+
+Candidate scan with the pinned scanner: fixable findings move from 39
+critical and 672 high to 0 critical and 1 high (`setuptools` in the pipx
+shared environment, unused at runtime). Detailed results stay in the private
+review.
+
+Compatibility: Homebridge core 2.5 declares Node.js `^22.12.0 || ^24 || ^26`.
+The camera plugin 4.1.0 declares `^20 || ^22 || ^24` and has no native
+modules. Rehearsal on 2026-12-02 with a copy of the persistent root on an
+isolated Docker network: the plugin loaded with Homebridge's engine warning,
+the primary bridge and the camera child bridge started with their existing
+identities and every camera accessory was published; no errors or restarts,
+UI `200`. The copy, container and network were removed afterwards. The
+engine warning is expected until the plugin declares Node.js 26.
+
+Rollback restores the previous private image pin; the persistent root keeps
+working with core 2.5.0, which the entrypoint reinstalls for the older date
+tag.
+
+Target result (2026-12-02, recreated at 14:58 UTC, about 30 seconds of
+downtime). Detailed evidence remains in the private evidence location.
+
+- [x] Recovery point: platform backup completed successfully at 14:43 UTC.
+- [x] Baseline inventory recorded before the change; the private image pin
+      was changed with a dated copy of the previous file.
+- [x] `operation/homebridge-storage-check.sh` passes with the new image.
+- [x] Runtime `homebridge/homebridge@sha256:8cbf2227…`, healthy, no
+      restarts; host network, not privileged.
+- [x] Node.js 26.13.1, Homebridge core 2.5.1; the camera plugin loads with
+      the expected engine warning, the primary bridge and the camera child
+      bridge start with their existing identities and every camera accessory
+      is published; platform status passes.
+- [x] Owner checks confirmed by the project owner on 2026-12-02: the
+      accessories work from the Home app without re-pairing; the mDNS
+      coexistence warning has no visible effect.

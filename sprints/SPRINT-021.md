@@ -50,8 +50,8 @@ security audit checks that keep all of it verifiable.
   `cap_add`, `no-new-privileges`, `read_only` with `tmpfs` where the service
   supports it, and memory and PID limits for every platform service that has
   none.
-- `landing-page` runs as a non-root user with the unprivileged nginx image
-  variant.
+- `landing-page` runs as a non-root user: the official nginx image as its
+  `nginx` user (UID `101`) on an unprivileged port.
 - Data root permissions: the Paperless and MariaDB data roots stop being
   world-readable.
 - `operation/security-audit.sh`: new checks for the hardening baseline, the
@@ -168,8 +168,8 @@ security audit checks that keep all of it verifiable.
   reason. `keycloak` is an expected exception: it starts with `start` without
   `--optimized`, so it rebuilds its runtime under `/opt/keycloak/lib` on every
   start.
-- `landing-page` uses the unprivileged nginx image variant, pinned by digest,
-  and serves on its unprivileged port behind Caddy.
+- `landing-page` runs the official nginx image, pinned by digest, as the
+  image's `nginx` user (UID `101`) and serves on port `8080` behind Caddy.
 - Limits come from observed usage on the target host plus headroom, recorded
   in each README; a limit never changes functional behavior in rehearsal.
 - `homebridge` keeps host networking (`EXC-HB-HOST`); the baseline applies to
@@ -430,12 +430,21 @@ Sprint complete.
 
 ### Container baseline (HH-R4) — in progress
 
+- `landing-page`, deviation approved by the project owner on 2026-12-04: the
+  unprivileged nginx image variant has no release of the current stable
+  patch (`1.30.7`, a security update already deployed from `main`), so the
+  service keeps the official image and runs it as the image's `nginx` user
+  (`user: "101:101"`). Two `tmpfs` mounts owned by that user hold the nginx
+  temporary paths (`/var/cache/nginx`) and the PID file (`/run`).
 - `landing-page`, rehearsed 2026-12-04 in a disposable container on
-  `homelab07-proxy` with the new configuration: the unprivileged nginx image
-  at the same nginx version runs as UID `101` on port `8080`, with a read-only
-  root file system, a `tmpfs` on `/tmp`, `cap_drop: ALL` and no `cap_add`,
+  `homelab07-proxy` with the merged configuration (`nginx.conf` with the
+  security headers, listening on `8080`): nginx `1.30.7` runs as UID `101`
+  with a read-only root file system, `cap_drop: ALL` and no `cap_add`,
   `no-new-privileges`, `mem_limit: 64m` and `pids_limit: 32`. From the Caddy
-  container the page returns `200`, static assets keep their cache headers
-  and a missing path returns `404`. Usage: about `6 MiB` and `5` processes.
-  The rehearsal container was removed. The Caddy route now targets port
-  `8080`.
+  container the page and an asset return `200` with the
+  `Content-Security-Policy`, `nosniff` and `no-referrer` headers and a
+  versionless `Server` header; assets keep their cache headers and a missing
+  path returns `404`. Usage: about `6 MiB` and `5` processes. A first
+  attempt without `tmpfs` ownership failed at start (`mkdir()` permission
+  denied on the nginx cache), which the owned `tmpfs` mounts fix. The
+  rehearsal container was removed. The Caddy route now targets port `8080`.

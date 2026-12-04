@@ -1,13 +1,15 @@
 services:
   landing-page:
-    # Unprivileged nginx variant: runs as UID 101 and listens on 8080.
-    image: nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+    image: nginx:1.30.7-alpine@sha256:caf4e1e032a20f9c3c5e28fc7f25ffd768ad8677b4975c54193075997b3a97e3
     container_name: homelab07-landing-page
     restart: unless-stopped
+    # The image's own nginx user; it listens on 8080 and needs no capability.
+    user: "101:101"
     read_only: true
     tmpfs:
-      # PID file and nginx temporary paths of the unprivileged image.
-      - /tmp:rw,noexec,nosuid,size=16m
+      # nginx temporary paths and PID file, owned by the nginx user.
+      - /var/cache/nginx:rw,noexec,nosuid,size=16m,uid=101,gid=101,mode=0700
+      - /run:rw,noexec,nosuid,size=1m,uid=101,gid=101,mode=0755
     cap_drop:
       - ALL
     security_opt:

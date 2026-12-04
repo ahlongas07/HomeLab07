@@ -6,14 +6,11 @@ Provide the first published service of HomeLab07.
 
 This service validates the complete deployment workflow and serves as the reference implementation for future services published through the shared reverse proxy.
 
-It also presents the current public platform status and active Nextcloud,
-Paperless-ngx, Jellyfin and Homebridge business services, plus the validated
-Platform Operations security milestone and the encrypted Backup & Recovery
-milestone, the validated Keycloak Identity Platform, and the Observability &
-Alerting baseline. The current milestone adds the Sprint 014 NAS Command Center
-and its explicit four-state health model; target validation remains pending.
-Homebridge is listed as a platform milestone only; the service itself remains
-LAN-only.
+The page presents only the HomeLab07 identity and its platform principles, in
+Spanish, with light and dark themes. It deliberately does not list services,
+technologies, versions or milestones: a public inventory of the platform helps
+reconnaissance and has to be edited on every Sprint. The service inventory
+lives in the repository and the Roadmap.
 
 ---
 
@@ -24,14 +21,14 @@ LAN-only.
 - Nginx reference implementation
 - Static content hosting
 - Reverse proxy publication target
-- Public status signal for platform milestones
+- Browser security headers for its own content
 
 ---
 
 ## Technology
 
-- Nginx `1.30.6-alpine`, unprivileged variant (`nginxinc/nginx-unprivileged`),
-  pinned by digest; it runs as UID `101` and listens on `8080`
+- Nginx `1.30.7-alpine` pinned by digest (official stable image), run as the
+  image's unprivileged `nginx` user (UID `101`) and listening on `8080`
 - Docker Compose
 - HTML
 - CSS
@@ -48,6 +45,9 @@ landing-page/
     ├── index.html
     ├── style.css
     └── assets/
+        ├── favicon.svg
+        ├── logo.svg
+        └── imagen.webp
 ```
 
 ---
@@ -70,9 +70,8 @@ docker inspect homelab07-landing-page \
 docker exec homelab07-landing-page nginx -v
 ```
 
-The expected references are
-`nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4…` (the full digest
-is in `compose.yaml`) and `nginx/1.30.6`.
+The expected references are `nginx:1.30.7-alpine@sha256:caf4e1e0…` (the full
+digest is in `compose.yaml`) and `nginx/1.30.7`.
 
 Confirm the hardening baseline (Sprint 021):
 
@@ -81,16 +80,21 @@ docker inspect homelab07-landing-page \
   --format 'user={{.Config.User}} ro={{.HostConfig.ReadonlyRootfs}} drop={{.HostConfig.CapDrop}} add={{.HostConfig.CapAdd}} opt={{.HostConfig.SecurityOpt}} mem={{.HostConfig.Memory}} pids={{.HostConfig.PidsLimit}}'
 ```
 
-The expected values are `user=101`, `ro=true`, `drop=[ALL]`, `add=[]`,
+The expected values are `user=101:101`, `ro=true`, `drop=[ALL]`, `add=[]`,
 `no-new-privileges:true`, `mem=67108864` and `pids=32`.
 
-Validate that the rendered page reflects the current platform milestone:
+Validate that the page and its assets return the security headers and that
+Nginx does not announce its version:
 
-```text
-NAS Command Center
-Four-state health model
-NAS health command center
+```bash
+docker exec homelab07-landing-page wget -qSO /dev/null http://127.0.0.1:8080/
+docker exec homelab07-landing-page wget -qSO /dev/null http://127.0.0.1:8080/assets/imagen.webp
 ```
+
+Both responses must include `Content-Security-Policy`,
+`X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`, and the
+`Server` header must be `nginx` without a version. Repeat the request through
+the public route to confirm that Caddy and the edge preserve them.
 
 ---
 
@@ -146,22 +150,34 @@ Environment-specific configuration must never be committed to Git and belongs in
 
 The service must not expose public host ports directly.
 
+Nginx sends a strict Content Security Policy (`default-src 'self'`, no
+framing, no forms, no base URI), `nosniff` and `no-referrer` on every
+response, including errors, and hides its version (`server_tokens off`). The
+page loads no scripts or external resources; any change that adds one must
+update the policy. Locations in `nginx.conf` must not declare `add_header`,
+or they stop inheriting these headers. HSTS is set by the shared Caddy route.
+
+The page must not list services, technologies or versions of the platform.
+
 The Landing Page has no persistent runtime state. Sprint 010 protects its
 definition through the repository bundle and source snapshot.
 
 Container baseline (Sprint 021):
 
-- Runs as the image's unprivileged user (UID `101`) and listens on the
+- Runs as the image's `nginx` user (`user: "101:101"`) and listens on the
   unprivileged port `8080`, so it needs no capability: `cap_drop: ALL` and no
-  `cap_add`.
+  `cap_add`. The unprivileged nginx image variant was not used because it has
+  no release of the current stable patch.
 - `no-new-privileges` and a read-only root file system. The only writable
-  path is a `16m` `tmpfs` on `/tmp`, which holds the PID file and the nginx
-  temporary paths. Content and configuration are mounted read-only.
+  paths are two `tmpfs` mounts owned by UID `101`: `/var/cache/nginx` for the
+  nginx temporary paths and `/run` for the PID file. Content and
+  configuration are mounted read-only.
 - `mem_limit: 64m` and `pids_limit: 32`. Observed usage on the target host is
   about `8 MiB` and `5` processes (one master, one worker per CPU).
-- At start the image's entrypoint reports that it cannot modify
-  `default.conf`; that is expected, because the configuration is mounted
-  read-only and already defines the listener.
+- At start nginx warns that the `user` directive is ignored, and the image's
+  entrypoint reports that it cannot modify `default.conf`. Both are expected:
+  the master process is not root, and the configuration is mounted read-only
+  and already defines the listener.
 
 ---
 
@@ -180,4 +196,5 @@ Implemented during:
 - Sprint 011 – Identity Platform status update
 - Sprint 013 – Observability & Alerting status update
 - Sprint 014 – NAS Command Center status update
+- Platform Enhancement – Landing page hardening (2026-11-13)
 - Sprint 021 – Host and Container Hardening

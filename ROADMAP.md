@@ -11,24 +11,34 @@ The README links here instead of maintaining a separate sprint summary.
 
 | Work item | Status | Next action |
 |---|---|---|
-| Sprint 012 — Vulnerability Management | In progress | Review the private baseline and remediation priorities; run a new private target-host scan covering all Git refs and full history before closure. |
+| Sprint 012 — Vulnerability Management | Completed 2026-11-12 | None. |
+| Platform Enhancement — Landing page hardening | Deployed 2026-11-13 — headers verified at the origin and through Caddy | Purge the edge cache and confirm the security headers through the public route. |
 | Platform Enhancement — Homebridge image update | Complete — target validation 2026-11-09 | None; Homebridge core moved to 2.5.0 with the image, see the Homebridge implementation notes. |
 | Platform Enhancement — Keycloak 26.8.2 security upgrade | Complete — target validation 2026-11-09 | None. |
 | Platform Enhancement — Jellyfin 12.4 security update | Complete — target validation 2026-11-09 | None. |
-| Platform Enhancement — Nextcloud 33.0.10 security update | Complete — target validation 2026-10-22 | None for the update; account and exposure mitigations from the private review remain unapproved. |
+| Platform Enhancement — NAS Command Center swap condition | Complete — target validation 2026-11-17 | None. |
+| Platform Enhancement — Keycloak 26.8.2 Java4Shell image rebuild | Complete — target validation 2026-11-19 | None. |
+| Platform Enhancement — MariaDB 11.4.13 image rebuild | Complete — target validation 2026-11-19 | None. |
+| Platform Enhancement — Landing page Nginx 1.30.7 security update | Complete — target validation 2026-11-24 | None. |
+| Platform Enhancement — Nextcloud external libraries (SFTP to Local) | Migrated 2026-12-02 — owner checks pending | Upload a test file in both libraries, confirm the snapshot schedule and change the host `root` password. |
+| Platform Enhancement — MariaDB 11.4.14 security update | Complete — target validation 2026-12-02 | None. |
+| Platform Enhancement — Homebridge 2026-11-30 image update | Complete — target validation 2026-12-02 | None. |
+| Platform Enhancement — Nextcloud 33.0.11 Debian 13.8 image rebuild | Complete — target validation 2026-11-27 | None. |
+| Platform Enhancement — Nextcloud 33.0.11 image rebuild | Complete — target validation 2026-11-24 | None. |
+| Platform Enhancement — Nextcloud 33.0.11 security update | Complete — target validation 2026-11-17 | None for the update; account and exposure mitigations from the private review remain unapproved. |
 | Platform Enhancement — Paperless-ngx 3 upgrade | Complete — target validation confirmed 2026-10-20 | None; evidence remains private. |
-| Sprint 014 — NAS Command Center | Implementation complete; target validation pending | Execute the controlled target-host validation defined in the Sprint document. |
-| Sprint 015 — Medical Records Ingestion | Validated on target — closure pending residual work | Image scan, first daily run check and manual review of flagged documents. |
+| Sprint 014 — NAS Command Center | Completed 2026-11-12 | None. |
+| Sprint 015 — Medical Records Ingestion | Completed 2026-11-12 | None. |
 | Sprint 016 — External Application Security Scan Targets | Validated on target 2026-10-28 — owner dashboard confirmation pending | Confirm both dashboards show the targets separately; decide whether uncovered containers should fail the run. |
 | Sprint 017 — Reverse Proxy Migration to Caddy | Cut over 2026-10-28; Nginx Proxy Manager decommissioned 2026-11-09 | Media route evaluation, as described in the Sprint document. |
 | SPIKE-001 — Collaboration Platform Research | In progress | Complete balanced official-source evidence for all candidates and record the decision. |
 | Sprint 018 — Origin Trust Hardening | Completed 2026-10-29 | Rotate the origin pull client certificate before 2029-10-28 (audit fails 60 days earlier). |
 | Sprint 019 — Paperless User Isolation | Completed 2026-11-05 | None. |
-| Sprint 020 — Paperless Quote Sync | Implemented 2026-11-11 — target validation pending | Private environment and acknowledgement file, `check-model`, then QS-01 to QS-17 with the JuanchoAI team. |
+| Sprint 020 — Paperless Quote Sync | Completed 2026-11-17 | None. |
 | Sprint 021 — Host and Container Hardening | Approved 2026-12-03 — implementation in progress | SSH (HH-R1) applied 2026-12-03; host firewall (HH-R2) applied 2026-12-04 with boot unit `homelab07-firewall.service`, reboot test (HH-06) passed; `rpcbind` disabled (HH-R3) 2026-12-04. |
 | SPIKE-001 — oCIS Architecture Validation | Architecture review complete; PoC required | Run the separately gated PoC only when its prerequisites and approval are met. |
 | SPIKE-002 — Identity Source of Truth and SSO | In progress; redirect recovery validation pending | Complete the documented redirect and local recovery validation. |
-| SPIKE-003 — Observability Depth and NAS Command Center | Track A implemented through Sprint 014; remaining tracks proposed | Close Track A with Sprint 014 validation; defer other tracks pending separate scope approval. |
+| SPIKE-003 — Observability Depth and NAS Command Center | Track A completed through Sprint 014; remaining tracks proposed | Defer other tracks pending separate scope approval. |
 
 No other Sprint is designated active. Items described as proposed, deferred or
 pending validation must not be treated as completed work.
@@ -613,7 +623,7 @@ Validation
 
 Status
 
-🚧 In Progress
+✅ Completed — full-history scan and baseline review confirmed on 2026-11-12
 
 Objective
 
@@ -685,7 +695,7 @@ Validation
 
 Status
 
-Implementation complete — target validation pending
+✅ Completed — target validation confirmed on 2026-11-12
 
 Objective
 
@@ -720,7 +730,7 @@ Validation
 
 Status
 
-Validated on target — closure pending residual work
+✅ Completed — residual work confirmed on 2026-11-12
 
 Objective
 

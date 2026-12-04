@@ -2,6 +2,14 @@
 
 ### Security
 
+- Replace the two Nextcloud group libraries, configured in the UI as SFTP
+  storages to the platform host with the host `root` credentials, with Local
+  external storage on read-write container mounts (`NEXTCLOUD_LIBRARY_*`).
+  `www-data` gets access through ACLs and scheduled Btrfs snapshots of the
+  NAS share protect the libraries. Nextcloud no longer stores host
+  credentials or connects to host SSH, which also stops about 194 `Login
+  failed` log entries per day from the cron background scan and keeps the
+  libraries working under Sprint 021.
 - Restrict the Keycloak administration console and Admin REST API to the LAN:
   the public identity route answers `403` under `/admin`, and a new Caddy LAN
   administration site (`sites/admin-lan.caddy`) serves them on port 9443,
@@ -134,6 +142,15 @@
 
 ### Fixed
 
+- Paperless quote sync: a run that fails before completing (invalid token,
+  missing Paperless object or an HTTP error at any step) no longer publishes
+  zero pending and unresolved files, which silenced the pending and review
+  alerts exactly while Paperless was failing, and no longer waits for the
+  daily run: it keeps the values of the last completed run, exits with the
+  retry status and runs again after `QUOTE_RETRY_SECONDS`. Add the "Quote
+  archive sync failing" alert (latest run failing for 15 minutes) with its
+  runbook, keep the heartbeat during confirmation polling so a long run is not
+  reported as down, and cover the three cases with unit tests.
 - The observability preflight checks `HOMELAB07_PROXY_LOG_ROOT` instead of
   the former `HOMELAB07_NPM_LOG_ROOT`, which made it fail since the Caddy
   cutover.
@@ -165,6 +182,54 @@
 
 ### Changed
 
+- Update the shared MariaDB from 11.4.13 to 11.4.14 pinned by digest
+  (`sha256:221c31c8…`, amd64 `sha256:27531ed8…`): an LTS maintenance release
+  with 13 upstream CVE fixes (three rated 7.4–7.5). Its behavior changes
+  (PROXY protocol header validation, X509 issuer and subject matching,
+  `caching_sha2_password` length limit, binlog virtual columns, Galera
+  protocol) do not apply: binary logging, PROXY protocol, Galera and
+  certificate-bound accounts are not used, every account uses
+  `mysql_native_password` and every table is InnoDB.
+- Update the Homebridge image, pinned privately by digest, from the stable
+  `2026-11-02` to the `2026-11-30` release: Node.js 26.13.1, Homebridge core
+  2.5.1 and UI 5.30.2. Fixable findings drop from 39 critical and 672 high to
+  0 critical and 1 high. The camera plugin, which declares Node.js up to 24,
+  loaded and published every camera in an isolated rehearsal.
+- Update the Nextcloud 33.0.11 pin to the 2026-11-24 rebuild of the same tag
+  (`sha256:73d52a6c…`, amd64 `sha256:dac919ea…`) on Debian 13.8: OpenSSL
+  3.5.9, glibc, Kerberos, nghttp2, FreeType, rsync and patch updates; the
+  Nextcloud version, PHP and Apache are unchanged and no `occ upgrade` runs.
+  High findings with a fix drop from 77 to 1.
+- Update the landing page Nginx from 1.30.6-alpine to 1.30.7-alpine pinned by
+  digest (`sha256:caf4e1e0…`) for the Nginx fixes published on 2026-11-18,
+  four of them critical (CVE-2026-113425, CVE-2026-121810, CVE-2026-123007,
+  CVE-2026-123633). Critical findings with a fix drop from 4 to 0 and high
+  findings with a fix from 6 to 1 (`libxml2`, not yet rebuilt upstream). The
+  configuration is unchanged and passes `nginx -t` on the new image.
+- Update the Nextcloud 33.0.11 pin to the 2026-11-19 rebuild of the same tag
+  (`sha256:293744ab…`, amd64 `sha256:22b57650…`): Apache 2.4.71, PHP 8.4.28
+  and Debian `libopenexr` and `linux-libc-dev` updates; the Nextcloud version
+  is unchanged and no `occ upgrade` runs. Critical findings with a fix drop
+  from 5 to 0 and high findings with a fix from 109 to 76.
+- Remove `pip` from the Paperless medical and quote sync images. Both run
+  only standard-library code, and the five high findings in each image came
+  from packages vendored inside `pip` (`msgpack`, `urllib3`, `setuptools`).
+- Update the Keycloak 26.8.2 pin to the 2026-11-19 rebuild of the same tag
+  (`sha256:7e66a96e…`, amd64 `sha256:75b5c435…`), which ships Red Hat OpenJDK
+  21.0.13.1 with the fix for CVE-2026-114938 (Java4Shell). The Keycloak
+  version is unchanged and no model migration runs.
+- Harden the landing page: remove the public service, version and milestone
+  inventory and the static "Online" indicator; translate it to Spanish; add a
+  dark theme; replace the 1.4 MB PNG with an 840 px WebP of 19 KB; send a
+  strict Content Security Policy, `nosniff` and `no-referrer` on every
+  response and hide the Nginx version.
+- Refresh the landing page Nginx `1.30.6-alpine` digest to the upstream
+  rebuild of 2026-11-13: the updated `brotli-libs` removes the only critical
+  finding (CVE-2026-111497) and 5 of 8 high findings with a published fix.
+- Update the observability images, pinned privately by digest: Grafana 13.1.9
+  to 13.1.10 (7 upstream Grafana CVE fixes) and Loki 3.7.9 to 3.7.10
+  (dependency updates). High findings with a published fix drop from 4 to 3
+  and from 1 to 0.
 - Update Keycloak from 26.7.5 to 26.8.2 pinned by digest. The 26.7 line ends
   at 26.7.5; 26.8.1 and 26.8.2 fix, among others, a 2FA setup bypass, OTP
   skip-header trust, a stored XSS on the login page and session takeover
@@ -197,6 +262,21 @@
   disabled and a catch-all `http://` block redirects Cloudflare connections to
   HTTPS with `308` and returns `403` to any other source. ACME HTTP-01
   challenges are unaffected.
+- Close Sprint 015: the owner confirmed the image checks, the daily run and
+  the manual review of flagged documents.
+- Change the NAS Command Center swap condition from swap occupancy (more than
+  50% used) to sustained swap-in above 256 pages per second over 15 minutes.
+  The kernel keeps idle pages in swap while memory is available, so occupancy
+  held the NAS state at Degraded without memory pressure; the highest
+  15-minute swap-in rate in the previous six days, backups included, was 97
+  pages per second.
+- Close Sprint 020: QS-01 to QS-17 passed on the target host, including the
+  end-to-end quote archive test with JuanchoAI (QS-12) and the NAS data
+  backup copy of a new year subfolder (QS-15).
+- Close Sprint 014: the owner confirmed the NAS Command Center target-host
+  validation and the clean recreation of the observability stack.
+- Close Sprint 012: the owner confirmed the full-history Gitleaks target-host
+  run and the review of the private baseline and remediation priorities.
 - Close Sprint 019: ISO-08 and ISO-09 passed on Paperless-ngx 3.4.1, and the
   task permission finding was re-checked: since 3.4.1 a user that is not
   staff sees only its own and unowned system tasks, so `sync-medico` no longer
@@ -208,6 +288,17 @@
   against the `aquasecurity/trivy` release workflow for tag `v0.76.2`, and the
   image binary matches the tarball's. On five platform images with the
   repository ignore file, 0.72.0 and 0.76.2 reported identical findings.
+- Update the shared MariaDB 11.4.13 pin to the 2026-11-11 rebuild of the same
+  tag (`sha256:5e73baf8…`, amd64 `sha256:f6eca938…`) for the Ubuntu 24.04
+  apt, PCRE2, Perl, SQLite and ca-certificates updates; the MariaDB version is
+  unchanged and no data upgrade runs. High findings with an available fix in
+  operating system packages drop from 2 to 0. The remaining findings are the
+  Go standard library of the bundled `gosu` (1.24.6), which runs only at
+  container start and is unchanged by the rebuild.
+- Update Nextcloud from 33.0.10 to 33.0.11 pinned by digest (same branch,
+  PHP and Debian base) for the Debian libopenexr, libpq and zlib fixes and
+  the bundled `symfony/http-foundation` v6.4.49; high findings with an
+  available fix drop from 57 to 6 and critical from 6 to 4.
 - Update the Nextcloud 33.0.10 pin to the 2026-11-05 rebuild of the same tag
   for the Debian ImageMagick (`deb13u14`) and apt security fixes; the
   Nextcloud version and image environment are unchanged.
