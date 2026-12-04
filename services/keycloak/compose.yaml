@@ -4,8 +4,13 @@ services:
     container_name: homelab07-keycloak
     restart: unless-stopped
     command: start
+    cap_drop:
+      - ALL
     security_opt:
       - no-new-privileges:true
+    # The JVM sizes its heap at 70% of this limit.
+    mem_limit: 1536m
+    pids_limit: 512
     environment:
       KC_DB: mariadb
       KC_DB_URL_HOST: ${KEYCLOAK_DB_HOST:-homelab07-mariadb}

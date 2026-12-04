@@ -484,3 +484,13 @@ Sprint complete.
     capability; `CapDrop=[ALL]`, no `CapAdd`, `no-new-privileges`, memory
     `1g` and PID limit `256`. Usage after start: about `274 MiB` and `21`
     threads.
+- `keycloak`, rehearsed 2026-12-04 in a disposable container without a
+  network, with a temporary file database instead of MariaDB: the image
+  already runs as UID `1000`; with `cap_drop: ALL`, no `cap_add`,
+  `no-new-privileges`, `mem_limit: 1536m` and `pids_limit: 512` it is ready
+  in 36 seconds, issues an administrator token through the password grant,
+  serves the account page with the HomeLab07 theme mounted, and has no
+  effective, permitted or bounding capability. Peak usage at start: about
+  `760 MiB` and `55` processes. The JVM's maximum heap follows the limit
+  (70%); production uses about `125 MiB` of heap. The rehearsal container was
+  removed.

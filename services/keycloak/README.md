@@ -114,7 +114,21 @@ additional recovery artifact. Restore MariaDB before starting Keycloak.
 - Local service administrators remain available during the PoC.
 - Realm-wide MFA and mandatory SSO are deferred to a later Sprint.
 
+Container baseline (Sprint 021):
+
+- Runs as the image's non-root user (UID `1000`) with `cap_drop: ALL`, no
+  `cap_add`, and `no-new-privileges`.
+- `mem_limit: 1536m` and `pids_limit: 512`. The JVM sizes its maximum heap
+  at 70% of the container memory, about `1 GiB` with this limit. Observed
+  usage on the target host is about `600 MiB` resident, `125 MiB` of heap,
+  `137 MiB` of Metaspace and `39` threads; a fresh start peaks at about
+  `760 MiB` while it rebuilds its runtime.
+- Exception: the root file system stays writable (`read_only` is not set).
+  The service runs `start` without `--optimized`, so it rebuilds its runtime
+  under `/opt/keycloak/lib` and `/opt/keycloak/data` on every start.
+
 ## Related Sprint
 
 - Sprint 011 — Identity Platform
 - SPIKE-002 — Identity Source of Truth and SSO Experience
+- Sprint 021 — Host and Container Hardening
