@@ -609,3 +609,21 @@ Sprint complete.
     system, no effective or bounding capability, `CapDrop=[ALL]`, no
     `CapAdd`, `no-new-privileges`, memory `2g` and PID limit `512`. Usage
     after start: about `269 MiB` and `25` processes.
+- `homebridge`, rehearsed 2026-12-04 in disposable containers on the default
+  bridge network with an empty state volume, so HomeKit pairing state was
+  not copied and nothing was advertised on the LAN. Production runs every
+  process as root with Docker's default capabilities; HomeKit uses the
+  `bonjour-hap` advertiser, and the image also starts `avahi-daemon` and
+  `dbus-daemon` while the host runs its own mDNS responder.
+  - Avahi disabled, `cap_drop: ALL`, no `cap_add`, `no-new-privileges`: the UI
+    answers in 39 seconds and `hb-service` and Homebridge run with no
+    effective capability; the setup script's `chown` of the unused avahi and
+    dbus runtime directories fails without effect.
+  - Avahi disabled with `CHOWN`: same result, so `CHOWN` is not needed.
+  - Avahi enabled with `CHOWN`, `SETUID` and `SETGID`: `dbus-daemon` cannot
+    bind its socket and restarts in a loop.
+  - Approved by the project owner on 2026-12-04: `ENABLE_AVAHI: "0"`,
+    `cap_drop: ALL`, no `cap_add`, `no-new-privileges`, `mem_limit: 1536m`
+    and `pids_limit: 512`; the container stays root because the image and
+    its state are built for it. HomeKit can only be checked on the target
+    with the Home app.

@@ -4,8 +4,19 @@ services:
     container_name: homelab07-homebridge
     restart: unless-stopped
     network_mode: host
+    # The image runs as root by design; without capabilities root cannot
+    # bypass file permissions or change host networking.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1536m
+    pids_limit: 512
     environment:
       HOMEBRIDGE_UI_PORT: ${HOMEBRIDGE_UI_PORT:?HOMEBRIDGE_UI_PORT is required}
+      # HomeKit is advertised by Homebridge itself (bonjour-hap); the host
+      # already runs its own mDNS responder.
+      ENABLE_AVAHI: "0"
     volumes:
       - ${HOMEBRIDGE_DATA_ROOT:?HOMEBRIDGE_DATA_ROOT is required}:/homebridge
       - /etc/localtime:/etc/localtime:ro

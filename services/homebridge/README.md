@@ -171,6 +171,24 @@ A new Homebridge identity is not an acceptable restore.
 - Remote Apple Home control through a home hub is not direct Homebridge
   publication.
 
+Container baseline (Sprint 021):
+
+- The image runs its init and Homebridge as root (`--allow-root`) and every
+  file under the state path is owned by root, so the container stays root
+  but with `cap_drop: ALL`, no `cap_add` and `no-new-privileges`. Root without
+  capabilities cannot bypass file permissions, load modules or change host
+  networking; this is recorded with `EXC-HB-HOST`.
+- `ENABLE_AVAHI: "0"`: the image's own `avahi-daemon` and `dbus-daemon` do not
+  start. HomeKit advertising uses the `bonjour-hap` advertiser inside
+  Homebridge, and the host already runs its own mDNS responder. With avahi
+  enabled, `dbus-daemon` cannot create its socket without further
+  capabilities. At start the image setup still tries to change the owner of
+  the unused avahi and dbus runtime directories and logs `Operation not
+  permitted`, which is expected.
+- `mem_limit: 1536m` and `pids_limit: 512`. Observed usage on the target host
+  is about `200 MiB` and `46` processes and threads at idle; each live camera
+  view adds an `ffmpeg` process.
+
 ## Related Sprint
 
-See `sprints/SPRINT-008.md`.
+See `sprints/SPRINT-008.md` and `sprints/SPRINT-021.md`.
