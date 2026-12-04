@@ -1,6 +1,6 @@
 # SPRINT-021 — Host and Container Hardening
 
-**Status:** Proposed
+**Status:** Approved 2026-12-03 — implementation in progress
 
 **Classification:** Platform Enhancement
 
@@ -34,7 +34,7 @@ security audit checks that keep all of it verifiable.
   firewall zones, disabled services, Docker daemon configuration source, data
   directory permissions) with the procedure, pre-checks and rollback of each
   step. Written without addresses or host names.
-- SSH: public-key authentication only and no `root` login over SSH.
+- SSH: public-key authentication only, for every user including `root`.
 - Host firewall: `firewalld` with the LAN interface in a zone that allows
   only the services the LAN uses today, and the Docker bridge interfaces in a
   zone that offers no host service. Published container ports, outbound
@@ -86,9 +86,10 @@ security audit checks that keep all of it verifiable.
 
 ### HH-R1 — SSH
 
-- Password and keyboard-interactive authentication are disabled; `root`
-  cannot log in over SSH. Root work continues through `su -` from the
-  operator session, as today.
+- Password and keyboard-interactive authentication are disabled for every
+  user. `root` keeps SSH access with a key only
+  (`PermitRootLogin prohibit-password`); a `root` password is never accepted
+  over SSH. `su -` from the operator session keeps working.
 - The settings live in a HomeLab07 drop-in under `/etc/ssh/sshd_config.d/`,
   not in an edited `sshd_config`. sshd keeps the first value it reads, so the
   drop-in sorts before the distribution files (for example
@@ -96,7 +97,7 @@ security audit checks that keep all of it verifiable.
   includes the directory before any other setting. `sshd -T` shows the
   effective values before the reload.
 - Pre-check before the change: every administration device opens a session
-  with its key without a password prompt; a second key is stored outside the
+  with its key without a password prompt, as the operator and as `root`; a second key is stored outside the
   host as recovery; the physical console remains the last resort and is named
   in the procedure.
 - The change is applied with an open session and verified with a new one
@@ -104,7 +105,10 @@ security audit checks that keep all of it verifiable.
 
 ### HH-R2 — Host firewall
 
-- `firewalld` is enabled and persistent across reboots.
+- `firewalld` runs on every boot, started before Docker. The NAS management
+  layer stops and disables `firewalld` in its own boot script, so a HomeLab07
+  systemd unit starts it after that script and before Docker. Decided by the
+  project owner on 2026-12-04.
 - LAN zone: the host services the LAN uses today, which are SSH, the NAS
   management interface, file sharing, mDNS and Homebridge. Nothing else. Any
   other host listener on every interface, such as an internal port of the NAS
@@ -138,9 +142,12 @@ security audit checks that keep all of it verifiable.
   `firewalld` uses `nftables`; every packet crosses both rule sets. The
   rehearsal therefore checks published ports and container outbound traffic
   (HH-04 and HH-05) right after the first runtime rule, not only at the end.
-- Rehearsal: runtime (non-permanent) rules first, with an open session; the
-  probe of HH-R6 and the platform status script pass before the rules become
-  permanent.
+- Rehearsal: the configuration is staged with `firewall-offline-cmd` while
+  `firewalld` is stopped, then the service is started but not enabled, with
+  an open session; the probe of HH-R6 and the platform status script pass
+  before the service is enabled. `firewall-cmd --reload` is not a rollback
+  here: it reloads the staged configuration. Stopping the service removes
+  every `firewalld` rule.
 
 ### HH-R3 — Host services and Docker daemon
 
@@ -195,7 +202,7 @@ security audit checks that keep all of it verifiable.
 
 | ID | Scenario | Expected |
 |---|---|---|
-| HH-01 | SSH with the operator key from each administration device | Session opens without a password prompt |
+| HH-01 | SSH with the key from each administration device, as the operator and as `root` | Session opens without a password prompt |
 | HH-02 | SSH with password only (`PreferredAuthentications=password`) as the operator and as `root` | Refused; the server offers `publickey` only |
 | HH-03 | Probe from a disposable container on `homelab07-proxy` and on `homelab07-internal` to the bridge gateway and to the host LAN address, ports 22, 139, 445, 8443 and the NAS management internal port | All connections refused |
 | HH-04 | Public routes through Cloudflare, the LAN administration site, Grafana, the NAS management interface (dashboard and live data), the Homebridge UI and a HomeKit accessory from the LAN after the firewall is permanent | All answer as before; `operation/status.sh` passes |
@@ -208,7 +215,7 @@ security audit checks that keep all of it verifiable.
 | HH-11 | Data roots | Mode `750`; Paperless and MariaDB keep reading and writing |
 | HH-12 | `operation/security-audit.sh` on the completed configuration | New checks pass; `0` failures; the exception list matches the compose files |
 | HH-13 | `operation/backup-preflight.sh` and a backup run | Unaffected by the firewall and the permission changes |
-| HH-14 | Rollback of the firewall step during rehearsal (reload without the runtime rules) | Previous behavior returns within one command, with the session still open |
+| HH-14 | Rollback of the firewall step during rehearsal (`systemctl stop firewalld`) | Previous behavior returns within one command, with the session still open |
 
 ## Architecture and security contracts
 
@@ -246,6 +253,24 @@ security audit checks that keep all of it verifiable.
   `/etc/docker/daemon.json` holds only keys that the management layer's
   configuration file also sets; the host has no global IPv6 address; no
   repository service reaches host services from a container.
+- Observed 2026-12-03:
+  - Docker starts after `firewalld`.
+  - The network manager lists `docker0` and every `br-*` bridge as its own
+    devices.
+  - `homelab07-internal` and `homelab07-observability` are internal Docker
+    networks, without an outside route.
+  - The Homebridge camera child bridge has a fixed port. Its external camera
+    accessories listen on random ports, which the Homebridge `ports` range
+    fixes.
+  - A container on `homelab07-proxy` opens SSH, file sharing and both
+    management ports on the bridge gateway and on the host LAN address.
+  - A container on `homelab07-internal` opens them on its bridge gateway.
+- Decided by the project owner on 2026-12-02: `root` keeps SSH access for
+  host administration, with a key only.
+- Changed 2026-12-02: the Nextcloud external storages that reached the host
+  over SFTP as `root`, configured outside the repository, were replaced by
+  Local bind mounts. No container uses a host service, and the host `root`
+  password is changed because it was stored in Nextcloud.
 
 ## Order of work
 
@@ -269,9 +294,9 @@ security audit checks that keep all of it verifiable.
 
 - SSH: remove the HomeLab07 drop-in and reload the service from the open
   session; `sshd_config` is never edited.
-- Firewall: `firewall-cmd --reload` discards runtime rules; a permanent
-  configuration is reverted by disabling the service, which returns the host
-  to the current state.
+- Firewall: `systemctl stop firewalld` during the rehearsal; once installed,
+  disable and remove the HomeLab07 boot unit and stop `firewalld`. Either returns the host to
+  the current state; the staged zone and policy files can then be removed.
 - Host services: re-enable `rpcbind`; the removed Docker file is restored
   from Git-free backup only if a setting in it proves to be in use.
 - Containers: `git revert` of the service commit and `up -d`; no data is
@@ -284,3 +309,100 @@ Record outcome, sanitized validation summary and deviations here.
 Detailed private evidence remains in its approved private location.
 Update the affected living specification under `/specs` before marking this
 Sprint complete.
+
+### SSH (HH-R1) — applied 2026-12-03
+
+- Pre-checks passed: the operator and `root` open sessions with keys from
+  each administration device; `root` uses a dedicated key per device; a
+  recovery key is stored outside the host and was restored and tested from
+  its storage; `sshd_config` includes the drop-in directory before any
+  setting, has no `Match` block, its `AllowUsers` admits `root` and the
+  operator, and no distribution drop-in sets an authentication setting.
+- The host has no screen or keyboard attached; the last resort is a
+  temporarily connected screen and keyboard, or the management interface's
+  web shell, which uses the local login and stays disabled outside an
+  emergency.
+- The drop-in `10-homelab07.conf` was installed by the project owner as
+  `root`; `sshd -T` showed the expected values and the service was reloaded
+  with a `root` session open.
+- HH-01: sessions as `root` and as the operator open with keys without a
+  password prompt.
+- HH-02: password and keyboard-interactive attempts as `root` and as the
+  operator are refused with `Permission denied (publickey)`; the server
+  offers only `publickey` from the LAN and from loopback.
+
+### Host firewall (HH-R2) — in progress
+
+- 2026-12-03: the Homebridge configuration fixes external accessory ports to
+  `52100-52150`. After the restart, Homebridge listens only on the UI, main
+  bridge and child bridge ports and on one port per camera inside the range.
+  The project owner confirmed that accessories and cameras work from the Home
+  app.
+- Baseline probe on 2026-12-03, before the firewall: a container on
+  `homelab07-proxy` opens ports `22`, `139`, `445`, `8443` and `8001` on the
+  bridge gateway and on the host LAN address. A container on
+  `homelab07-internal` opens them on its bridge gateway. Outbound traffic from
+  `homelab07-proxy` works.
+- 2026-12-03: the zone `homelab07-lan` and the policy `hl07-docker-host` were
+  staged with `firewalld` stopped. The first policy name was refused because
+  firewalld limits policy names to 18 characters. `--check-config` passes, the
+  default zone is `homelab07-lan`, and the zone and policy show the expected
+  entries.
+- Rehearsal 2026-12-03, `firewalld` started but not enabled:
+  - Docker had started without `firewalld` running, so only `docker0` was
+    in the `docker` zone. The `br-*` bridges were in no zone and fell under
+    the default zone. Containers lost outbound traffic and still reached
+    host services.
+  - After `systemctl restart docker`, Docker added every bridge to `docker`
+    and created `docker-forwarding`.
+  - After the restart, `homelab07-prometheus` (`unless-stopped`) and the two
+    JuanchoAI containers (`restart: no`) stayed stopped. They were started
+    again unchanged.
+  - HH-03: every probed port is refused from both networks, on the bridge
+    gateway and on the host LAN address.
+  - HH-05: outbound from `homelab07-proxy` works.
+  - HH-04: the LAN administration site and Grafana answer. From the LAN,
+    SSH, file sharing, the management interface and the Homebridge ports are
+    open, and `8001` and `111` are closed. `operation/status.sh` passes.
+  - HH-04 owner checks, confirmed 2026-12-03: the management dashboard shows
+    live data, file sharing connects from a LAN device, Home app accessories
+    and cameras (snapshot and live view) work, and a public route answers
+    from a mobile network.
+  - HH-14: `systemctl stop firewalld` followed by `systemctl start
+    firewalld`. The stopped state was not probed separately; it is the
+    baseline state probed before the first start. On the new start, Docker,
+    now registered with `firewalld`, added every bridge to `docker` and
+    recreated `docker-forwarding` without a Docker restart. HH-03 and HH-05
+    pass again, all 19 containers keep running, and `operation/status.sh`
+    passes.
+- 2026-12-03, host reboot: `firewalld` had not been enabled before the reboot,
+  so the host came back without the firewall and in the baseline state. All
+  platform services returned and `homelab07-prometheus` restarted on its own.
+  The JuanchoAI containers stayed stopped and were started again unchanged.
+  Pending: `systemctl enable firewalld`, then reboot and verify HH-06.
+- 2026-12-04, reboot with `firewalld` enabled: `firewalld` started at boot.
+  The NAS management layer then stopped and disabled it: its boot script
+  (`initrock`, run by `rockstor-pre.service`) runs `systemctl stop firewalld`
+  and `systemctl disable firewalld` on every start. Docker started afterwards
+  without the firewall, and the host is back in the baseline state. All
+  platform services returned and `operation/status.sh` passes. HH-06 is
+  blocked until the project owner decides how the firewall starts after the
+  management layer.
+- 2026-12-04: the project owner chose a HomeLab07 boot unit,
+  `homelab07-firewall.service`, that starts `firewalld` after the management
+  layer's boot script and before Docker. Patching the management layer and
+  replacing `firewalld` with custom `nftables` rules were rejected.
+- 2026-12-04, reboot with `homelab07-firewall.service` enabled (HH-06):
+  - Boot order: the management layer's boot script, then
+    `homelab07-firewall.service` and `firewalld`, both active at the same
+    second, then Docker about 40 seconds later.
+  - Every platform container returned and `operation/status.sh` passes.
+  - HH-03: all 20 probed connections are refused. HH-05: outbound works.
+  - From the LAN, SSH, file sharing, the management interface and the
+    Homebridge ports are open, and `8001` and `111` are closed. The LAN
+    administration site and Grafana answer.
+  - The JuanchoAI containers (`restart: no`) were started again unchanged.
+  - Owner check as root: `homelab07-firewall.service` and `firewalld` are
+    active. Active zones: `homelab07-lan` (default) holds the LAN interface,
+    and `docker` holds `docker0` and every Docker bridge. Policies:
+    `docker-forwarding` and `hl07-docker-host` are present.

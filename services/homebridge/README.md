@@ -66,6 +66,13 @@ rejected by the storage checker.
 Do not edit `config.json`, install plugins or reset pairing state as part of
 repository adoption.
 
+The Homebridge configuration fixes the ports of external accessories, such as
+the cameras published by the camera child bridge, to the range
+`52100-52150` (`"ports": { "start": 52100, "end": 52150 }` at the top level).
+The host firewall opens only that range, the UI port, the main bridge port and
+the child bridge port; see `docs/security/HOST_HARDENING.md`. A new child
+bridge or external accessory takes its port from the range.
+
 ## Deployment
 
 Before cutover:
@@ -155,6 +162,8 @@ A new Homebridge identity is not an acceptable restore.
 - Host networking is approved only for this Homebridge container.
 - Docker cannot enforce the LAN boundary; host, router, VLAN and firewall
   policies must deny unapproved networks.
+- The host firewall zone for the LAN allows only the Homebridge UI, main
+  bridge, child bridge and external accessory ports (Sprint 021).
 - No Compose ports, Docker networks, Docker socket or privileged mode exist.
 - The UI remains authenticated and LAN-only.
 - Camera endpoints, credentials, HomeKit PINs and state remain private.
