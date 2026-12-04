@@ -1,6 +1,6 @@
 # SPRINT-021 — Host and Container Hardening
 
-**Status:** Approved 2026-12-03 — implementation in progress
+**Status:** Completed 2026-12-04
 
 **Classification:** Platform Enhancement
 
@@ -428,7 +428,7 @@ Sprint complete.
   `111`, and a connection from the LAN to port `111` is refused. `dockerd`
   still loads the management layer's file, and `operation/status.sh` passes.
 
-### Container baseline (HH-R4) — in progress
+### Container baseline (HH-R4) — completed 2026-12-04
 
 - `landing-page`, deviation approved by the project owner on 2026-12-04: the
   unprivileged nginx image variant has no release of the current stable
@@ -711,3 +711,10 @@ Sprint complete.
 - The living specification `specs/platform-host.md` describes the accepted
   host behavior and is listed in the specification index; `CHANGELOG.md`
   records the Sprint under Security.
+- HH-08 (Jellyfin, owner part): the project owner confirmed on 2026-12-04
+  that playback with a lower quality transcodes correctly; Jellyfin has no
+  restart or out-of-memory kill.
+- HH-12, final run on the target host from the deployed checkout: the
+  security audit reports `0` failures as the operator.
+- Every acceptance criterion from HH-01 to HH-14 is met. The Sprint is
+  complete.
