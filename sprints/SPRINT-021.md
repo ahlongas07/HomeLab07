@@ -649,3 +649,14 @@ Sprint complete.
   memory Prometheus recorded in the previous 14 days (Prometheus, Loki,
   Alloy) and from current usage (the others), each with at least twice the
   observed value. Valkey's limit stays above its own `--maxmemory 128mb`.
+- Limits for the remaining services, deployed 2026-12-04 from `main` in the
+  order observability, Cloudflare DDNS, Valkey, Caddy: every container was
+  ready again within seconds. The Paperless worker lost the broker during the
+  Valkey recreate and reconnected two seconds later.
+  - HH-08: the public routes and the LAN administration site answer, Caddy
+    logs no error, Nextcloud and the Paperless services are healthy, every
+    Prometheus target is up, and `operation/status.sh` passes.
+  - HH-09: all 17 platform containers drop every capability with
+    `no-new-privileges` and have memory and PID limits; the only added
+    capabilities are `NET_BIND_SERVICE` for Caddy and `SETUID` and `SETGID`
+    for the Nextcloud cron. HH-R4 is complete.
