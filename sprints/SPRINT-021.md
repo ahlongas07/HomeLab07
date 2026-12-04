@@ -597,3 +597,15 @@ Sprint complete.
   device into `/cache/transcodes`; the process has no effective or bounding
   capability. The only error is the plugin manifest download, expected
   without Internet access in the rehearsal network.
+- `jellyfin`, deployed 2026-12-04 from `main` with `compose.sh up -d`:
+  healthy 12 seconds after the recreate. The start warnings (ephemeral data
+  protection keys, missing `/wwwroot`) also appear in the logs of the two
+  previous days.
+  - HH-08 (agent part): `/health` and the web client answer `200` on the
+    public route; UID `1000` reads the movies, music and photos libraries
+    and writes `/config` and `/cache`; the render device is present with the
+    render group; `operation/status.sh` passes.
+  - HH-09: runs as UID `1000` with the render group, read-only root file
+    system, no effective or bounding capability, `CapDrop=[ALL]`, no
+    `CapAdd`, `no-new-privileges`, memory `2g` and PID limit `512`. Usage
+    after start: about `269 MiB` and `25` processes.
