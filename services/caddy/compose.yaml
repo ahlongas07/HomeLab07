@@ -40,6 +40,8 @@ services:
       - NET_BIND_SERVICE
     security_opt:
       - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 256
     networks:
       - homelab07-proxy
 

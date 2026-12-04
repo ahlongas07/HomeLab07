@@ -8,6 +8,8 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    mem_limit: 128m
+    pids_limit: 32
     volumes:
       - ${HOMELAB07_PRIVATE_ROOT:?HOMELAB07_PRIVATE_ROOT is required}/secrets/cloudflare-ddns-api-token:/run/secrets/cloudflare_api_token:ro
     environment:

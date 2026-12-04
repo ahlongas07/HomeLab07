@@ -175,6 +175,11 @@ Historical metrics and logs are not a restore requirement.
   points into the persistent data directory, so Grafana installs and updates
   its default plugins (including Elasticsearch and Zipkin) there instead of
   replacing image files. Plugin administration from the UI stays disabled.
+- Memory and PID limits (Sprint 021): Prometheus, Loki and Grafana `1g`
+  each and Alloy `512m`, all with `pids_limit: 128`. The highest resident
+  memory in the 14 days before the change was about `170 MiB` for
+  Prometheus, `180 MiB` for Loki and `250 MiB` for Alloy; Grafana used about
+  `280 MiB`.
 
 ## Related Sprint
 

@@ -347,6 +347,9 @@ The following rules apply:
 - Privilege escalation is disabled.
 - The service does not publish host ports.
 - The service is not part of the reverse proxy network.
+- Memory and PID limits (Sprint 021): `mem_limit: 128m` and
+  `pids_limit: 32`; observed usage on the target host is about `19 MiB` and
+  `10` threads.
 
 ---
 

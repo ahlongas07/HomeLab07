@@ -627,3 +627,25 @@ Sprint complete.
     and `pids_limit: 512`; the container stays root because the image and
     its state are built for it. HomeKit can only be checked on the target
     with the Home app.
+- `homebridge`, deployed 2026-12-04 from `main` with `compose.sh up -d`:
+  healthy 6 seconds after the recreate; the camera child bridge reported a
+  successful start. The Node.js version warning of the camera plugin already
+  appeared before the change.
+  - HH-08: the UI, main bridge, child bridge and the five camera ports
+    listen; the project owner confirmed that accessories respond and a
+    camera shows live video in the Home app; `operation/status.sh` passes.
+  - HH-09: runs as root with no effective or bounding capability,
+    `CapDrop=[ALL]`, no `CapAdd`, `no-new-privileges`, memory `1536m` and PID
+    limit `512`; `avahi-daemon` and `dbus-daemon` do not run. Usage: about
+    `225-260 MiB` and `46` processes and threads, without an out-of-memory
+    kill or restart.
+- HH-R4, 2026-12-04: the eight services listed in scope are deployed with the
+  baseline. `alloy`, `caddy`, `cloudflare-ddns`, `grafana`, `loki`,
+  `prometheus` and `valkey` already drop every capability with
+  `no-new-privileges` and a read-only root file system but have no memory or
+  PID limit; they remain in HH-R4.
+- Limits for `alloy`, `caddy`, `cloudflare-ddns`, `grafana`, `loki`,
+  `prometheus` and `valkey`, prepared 2026-12-04 from the highest resident
+  memory Prometheus recorded in the previous 14 days (Prometheus, Loki,
+  Alloy) and from current usage (the others), each with at least twice the
+  observed value. Valkey's limit stays above its own `--maxmemory 128mb`.

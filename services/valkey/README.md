@@ -345,6 +345,11 @@ Current trust model:
 
 ACL authentication is not enabled in Sprint 004 because no application consumes Valkey yet and no shared credential contract has been defined. ACL authentication will be evaluated when the first platform application consumes Valkey, starting with Sprint 005.
 
+Memory and PID limits (Sprint 021): `mem_limit: 256m` and `pids_limit: 32`.
+The container limit sits above `--maxmemory 128mb`, so Valkey reaches its own
+`noeviction` limit before the container limit. Observed usage on the target
+host is about `15 MiB` and `5` threads.
+
 ---
 
 ## Related Sprint

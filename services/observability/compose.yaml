@@ -7,6 +7,8 @@ services:
     read_only: true
     security_opt:
       - no-new-privileges:true
+    mem_limit: 1g
+    pids_limit: 128
     cap_drop:
       - ALL
     command:
@@ -32,6 +34,8 @@ services:
     read_only: true
     security_opt:
       - no-new-privileges:true
+    mem_limit: 1g
+    pids_limit: 128
     cap_drop:
       - ALL
     command:
@@ -55,6 +59,8 @@ services:
     read_only: true
     security_opt:
       - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 128
     cap_drop:
       - ALL
     command:
@@ -90,6 +96,8 @@ services:
     read_only: true
     security_opt:
       - no-new-privileges:true
+    mem_limit: 1g
+    pids_limit: 128
     cap_drop:
       - ALL
     depends_on:

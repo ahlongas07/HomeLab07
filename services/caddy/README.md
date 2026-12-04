@@ -234,6 +234,9 @@ are issued again automatically.
   client certificate; once required, other Cloudflare accounts cannot reach
   the origin.
 - No domain, address, credential or certificate is committed.
+- Memory and PID limits (Sprint 021): `mem_limit: 512m` and
+  `pids_limit: 256`; observed usage on the target host is about `60 MiB` and
+  `16` threads.
 
 ## Related Sprint
 
