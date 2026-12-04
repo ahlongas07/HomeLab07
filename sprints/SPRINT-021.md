@@ -522,3 +522,14 @@ Sprint complete.
   `1.8 GiB` of memory including that `tmpfs`; the largest production document
   has 73 pages and more than twice that file size. `/tmp` stays on disk and
   the limit is `mem_limit: 2g`, `pids_limit: 256`.
+- `paperless-ngx`, deployed 2026-12-04 from `main` with `compose.sh up -d`:
+  healthy 43 seconds after the recreate. The init log confirms non-root mode
+  without user remapping and reports no directory permission issue; s6
+  notes that `/run` belongs to UID `0` and continues in single-UID mode.
+  - HH-08 (agent part): the 87 documents are readable from the database, the
+    public login page answers `200`, the medical and quote sync services are
+    healthy, and `operation/status.sh` passes.
+  - HH-09: every process runs as UID `1000` with no effective, permitted or
+    bounding capability; `CapDrop=[ALL]`, no `CapAdd`, `no-new-privileges`,
+    memory `2g` and PID limit `256`. Usage after start: about `732 MiB` and
+    `23` processes.
