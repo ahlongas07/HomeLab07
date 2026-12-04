@@ -2,6 +2,29 @@
 
 ### Security
 
+- Harden the platform host and containers (Sprint 021):
+  - SSH accepts only public keys for every account, including `root`, through
+    a HomeLab07 drop-in; a recovery key is stored off the host.
+  - `firewalld` with a HomeLab07 LAN zone and a policy that rejects traffic
+    from Docker bridges to host services. A boot unit,
+    `homelab07-firewall.service`, starts it after the NAS management layer,
+    which disables it on every boot, and before Docker. Homebridge external
+    accessory ports are fixed to `52100-52150`.
+  - `rpcbind` disabled. `/etc/docker/daemon.json` is kept, because it is the
+    package default from which the NAS management layer generates the
+    file the Docker daemon loads.
+  - Every container drops all capabilities and sets `no-new-privileges`, with
+    memory and PID limits. The landing page runs nginx as UID `101` on port
+    `8080`; MariaDB, Paperless-ngx and Nextcloud start as their own users.
+    Nextcloud versions its PHP session file and no longer sets `REDIS_HOST`.
+    Homebridge runs as root without capabilities and with the image's avahi
+    disabled. Jellyfin uses a read-only root file system. The approved
+    exceptions are Caddy `NET_BIND_SERVICE`, the Nextcloud cron `SETUID` and
+    `SETGID`, and writable root file systems for six services.
+  - The Paperless and MariaDB data roots are mode `750`.
+  - The security audit checks the container baseline and its exceptions, the
+    firewall, `rpcbind`, SSH methods and container-to-host isolation.
+  - New living specification `specs/platform-host.md`.
 - Replace the two Nextcloud group libraries, configured in the UI as SFTP
   storages to the platform host with the host `root` credentials, with Local
   external storage on read-write container mounts (`NEXTCLOUD_LIBRARY_*`).

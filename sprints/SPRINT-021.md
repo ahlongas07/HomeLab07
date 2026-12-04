@@ -678,3 +678,36 @@ Sprint complete.
 - HH-13 (preflight part): `operation/backup-preflight.sh` as the operator
   reads the document state. Its only failure is the HomeKit state, which
   already holds a root-only file from 2025 and is unrelated to this step.
+
+### Security audit (HH-R6) — implemented 2026-12-04
+
+- Repository policy: a container baseline check reads every Compose
+  definition and fails on any service without `cap_drop: ALL`,
+  `no-new-privileges`, `mem_limit`, `pids_limit` or a read-only root file
+  system, unless it is listed in the script's exception list
+  (`EXC-CAP-CADDY`, `EXC-CAP-NC-CRON`, `EXC-RW`); a listed exception that no
+  longer applies also fails. Compose 2.22 on the target cannot decode some
+  definitions without interpolation, so the check falls back to the private
+  env file, as `operation/compose.sh` does, and prints no value.
+- Host posture: `firewalld` active, `rpcbind` inactive, SSH offering only
+  `publickey` (read with `PreferredAuthentications=none`), and the
+  container-to-host probe from `homelab07-proxy`; on a workstation without
+  systemd the section is a warning.
+- Negative test on a scratch copy of the repository: removing a PID limit,
+  adding an unapproved capability and removing a read-only root file system
+  produce three failures and a non-zero exit.
+- HH-12: on the target host, from a temporary copy of the checkout that was
+  removed afterwards, the audit reports `0` failures as the operator; the
+  four host posture checks pass and the probe leaves no container behind.
+  The warnings are the existing mutable-image and external-boundary
+  warnings.
+
+### Backup and closure documentation
+
+- HH-13: the project owner ran `operation/backup.sh` as `root` on 2026-12-04
+  with the firewall, the container baseline and the data root permissions in
+  place. It finished successfully in 130 seconds (backup metrics: last status
+  success at 17:39), and every service it stopped returned healthy.
+- The living specification `specs/platform-host.md` describes the accepted
+  host behavior and is listed in the specification index; `CHANGELOG.md`
+  records the Sprint under Security.

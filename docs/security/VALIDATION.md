@@ -10,8 +10,28 @@ Run from the repository root:
 
 The command is read-only, emits sanitized counts and classifications, and
 returns non-zero when a required control fails. Warnings identify documented
-exceptions or checks that require external evidence. It does not prove router,
-firewall or provider state.
+exceptions or checks that require external evidence. It does not prove router
+or provider state.
+
+Sprint 021 adds two groups of checks:
+
+- Container baseline: every service in every `compose.yaml` drops all
+  capabilities, sets `no-new-privileges`, declares memory and PID limits and
+  uses a read-only root file system. The script is the single list of
+  approved exceptions: `EXC-CAP-CADDY` (`NET_BIND_SERVICE`), `EXC-CAP-NC-CRON`
+  (`SETGID`, `SETUID`) and `EXC-RW` for MariaDB, Keycloak, Paperless-ngx,
+  Nextcloud, the Nextcloud cron and Homebridge. Any other deviation, or an
+  exception that no longer applies, fails. Compose releases that cannot read
+  a definition without interpolation fall back to the service's private env
+  file; no configuration value is printed.
+- Host posture, on the platform host only: `firewalld` is active, `rpcbind`
+  is inactive, the SSH server offers only `publickey` to a client that
+  requests no method, and a disposable read-only container on
+  `homelab07-proxy` cannot connect to the bridge gateway or the host LAN
+  address on the SSH, file-sharing and NAS management ports. The probe uses an
+  image already on the host and leaves no container behind. These checks need
+  no `root`; `sshd -T` and `firewall-cmd` stay in
+  [HOST_HARDENING.md](HOST_HARDENING.md).
 
 ## Reverse Proxy Configuration
 

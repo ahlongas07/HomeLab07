@@ -186,6 +186,92 @@ else
     pass "No Docker socket reference was detected"
 fi
 
+# Container baseline (Sprint 021, HH-R4). Every service drops all capabilities,
+# sets no-new-privileges and declares memory and PID limits. The exceptions
+# below are the only approved deviations; the service README records why.
+#   EXC-CAP-CADDY      caddy/caddy adds NET_BIND_SERVICE (binds 80 and 443).
+#   EXC-CAP-NC-CRON    nextcloud/nextcloud-cron adds SETGID and SETUID
+#                      (busybox crond switches to www-data for each job).
+#   EXC-RW-*           writable root file system: MariaDB and Paperless write
+#                      unbounded temporary files to /tmp; Keycloak rebuilds its
+#                      runtime on every start; the Nextcloud image and Homebridge
+#                      write inside the image at start and on upgrades.
+approved_cap_add() {
+    case "$1" in
+        caddy/caddy) echo "NET_BIND_SERVICE" ;;
+        nextcloud/nextcloud-cron) echo "SETGID,SETUID" ;;
+        *) echo "" ;;
+    esac
+}
+
+approved_writable_root() {
+    case "$1" in
+        mariadb/mariadb | keycloak/keycloak | paperless-ngx/paperless-ngx | \
+            nextcloud/nextcloud | nextcloud/nextcloud-cron | homebridge/homebridge) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# Older Compose releases cannot decode some fields without interpolation; they
+# fall back to the service's private env file, as operation/compose.sh does.
+# Only the baseline fields leave jq; no configuration value is printed.
+compose_json() {
+    local compose_file="$1"
+    local service_id="$2"
+    local env_file="${PRIVATE_ROOT}/env/${service_id}.env"
+
+    docker compose -f "${compose_file}" config --no-interpolate --format json 2>/dev/null && return 0
+    [[ -f "${env_file}" ]] || return 1
+    docker compose --env-file "${env_file}" -f "${compose_file}" config --format json 2>/dev/null
+}
+
+if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
+    fail "Docker Compose is unavailable; the container baseline cannot be evaluated"
+else
+    baseline_services=0
+    baseline_deviations=()
+    for compose_file in "${compose_files[@]}"; do
+        service_id="$(basename "$(dirname "${compose_file}")")"
+        if ! service_rows="$(compose_json "${compose_file}" "${service_id}" |
+            jq -r '.services | to_entries[] | [
+                .key,
+                ((.value.cap_drop // []) | join(",")),
+                ((.value.cap_add // []) | sort | join(",")),
+                (((.value.security_opt // []) | index("no-new-privileges:true")) != null | tostring),
+                ((.value.mem_limit // "") | tostring),
+                ((.value.pids_limit // "") | tostring),
+                ((.value.read_only // false) | tostring)
+            ] | join("|")')"; then
+            baseline_deviations+=("${service_id}: Compose definition could not be read")
+            continue
+        fi
+        while IFS='|' read -r name cap_drop cap_add no_new_privileges mem_limit pids_limit read_only; do
+            [[ -n "${name}" ]] || continue
+            baseline_services=$((baseline_services + 1))
+            key="${service_id}/${name}"
+            [[ "${cap_drop}" == "ALL" ]] || baseline_deviations+=("${key}: cap_drop is not ALL")
+            [[ "${cap_add}" == "$(approved_cap_add "${key}")" ]] ||
+                baseline_deviations+=("${key}: cap_add '${cap_add}' is not the approved set")
+            [[ "${no_new_privileges}" == "true" ]] || baseline_deviations+=("${key}: no-new-privileges is missing")
+            [[ -n "${mem_limit}" && "${mem_limit}" != "0" ]] || baseline_deviations+=("${key}: mem_limit is missing")
+            [[ -n "${pids_limit}" && "${pids_limit}" != "0" ]] || baseline_deviations+=("${key}: pids_limit is missing")
+            if [[ "${read_only}" != "true" ]] && ! approved_writable_root "${key}"; then
+                baseline_deviations+=("${key}: read_only is missing")
+            elif [[ "${read_only}" == "true" ]] && approved_writable_root "${key}"; then
+                baseline_deviations+=("${key}: read_only is set but listed as an EXC-RW exception")
+            fi
+        done <<<"${service_rows}"
+    done
+
+    if ((${#baseline_deviations[@]} == 0)); then
+        pass "Container baseline declared by all ${baseline_services} services; capability and writable-root exceptions match EXC-CAP-CADDY, EXC-CAP-NC-CRON and EXC-RW"
+    else
+        for deviation in "${baseline_deviations[@]}"; do
+            fail "Container baseline deviation: ${deviation}"
+        done
+    fi
+fi
+
 if ((mutable_image_count == 0)); then
     pass "All image references declare immutable SHA-256 digests"
 else
@@ -392,6 +478,73 @@ else
         fi
     else
         warn "Grafana container is unavailable; LAN binding checks skipped"
+    fi
+fi
+
+section "Host posture"
+
+# Sprint 021 (HH-R1 to HH-R3). Only non-root sources are used; sshd -T and
+# firewall-cmd stay in the root procedure of docs/security/HOST_HARDENING.md.
+if ! command -v systemctl >/dev/null 2>&1; then
+    warn "systemd is unavailable; host posture checks run only on the platform host"
+else
+    if systemctl is-active --quiet firewalld; then
+        pass "Host firewall (firewalld) is active"
+    else
+        fail "Host firewall (firewalld) is not active"
+    fi
+
+    if systemctl is-active --quiet rpcbind.socket || systemctl is-active --quiet rpcbind.service; then
+        fail "rpcbind is active"
+    else
+        pass "rpcbind is inactive"
+    fi
+
+    # A client that requests no authentication method receives the list the
+    # server offers.
+    if ! command -v ssh >/dev/null 2>&1; then
+        warn "SSH client is unavailable; offered authentication methods not checked"
+    else
+        ssh_reply="$(ssh -F /dev/null -o BatchMode=yes -o PreferredAuthentications=none \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            -o ConnectTimeout=5 -o LogLevel=ERROR 127.0.0.1 true 2>&1 || true)"
+        ssh_methods="$(sed -n 's/.*Permission denied (\(.*\))\..*/\1/p' <<<"${ssh_reply}" | tail -1)"
+        if [[ "${ssh_methods}" == "publickey" ]]; then
+            pass "SSH offers only publickey authentication"
+        elif [[ -z "${ssh_methods}" ]]; then
+            fail "SSH authentication methods could not be read"
+        else
+            fail "SSH offers authentication methods beyond publickey: ${ssh_methods}"
+        fi
+    fi
+
+    # A disposable container on the proxy network must not reach host services
+    # on the bridge gateway or the host LAN address. It uses an image already on
+    # the host, a read-only root file system and --rm, so it writes nothing and
+    # leaves no container behind.
+    probe_image="$(docker inspect -f '{{.Config.Image}}' homelab07-caddy 2>/dev/null || true)"
+    probe_gateway="$(docker network inspect -f '{{(index .IPAM.Config 0).Gateway}}' homelab07-proxy 2>/dev/null || true)"
+    probe_lan_address="$(ip -4 route get 1.1.1.1 2>/dev/null |
+        awk '{ for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1) }' || true)"
+    if [[ -z "${probe_image}" || -z "${probe_gateway}" || -z "${probe_lan_address}" ]]; then
+        fail "Container-to-host probe could not determine its image, bridge gateway or host LAN address"
+    else
+        # Ports: SSH, file sharing (139, 445), NAS management (8443) and its
+        # internal application port (8001).
+        probe_open="$(docker run --rm --network homelab07-proxy --read-only --cap-drop ALL \
+            --security-opt no-new-privileges:true --entrypoint sh "${probe_image}" -c "
+                for host in ${probe_gateway} ${probe_lan_address}; do
+                    for port in 22 139 445 8443 8001; do
+                        nc -z -w 2 \"\${host}\" \"\${port}\" 2>/dev/null && echo \"\${host}:\${port}\"
+                    done
+                done; true" 2>/dev/null)" || probe_open="probe-error"
+        if [[ -z "${probe_open}" ]]; then
+            pass "A container on the proxy network cannot reach host SSH, file sharing or management ports"
+        elif [[ "${probe_open}" == "probe-error" ]]; then
+            fail "Container-to-host probe could not run"
+        else
+            fail "A container on the proxy network reaches host services: $(tr '\n' ' ' <<<"${probe_open}")"
+        fi
     fi
 fi
 

@@ -21,6 +21,7 @@ remain outside Git.
 | Quote archive | [quote-archive.md](quote-archive.md) | [Paperless Quote Sync service](../services/paperless-quote-sync/README.md), [JuanchoAI access](../docs/security/JUANCHOAI_ACCESS.md), [Sprint 020](../sprints/SPRINT-020.md) |
 | Reverse proxy | [reverse-proxy.md](reverse-proxy.md) | [Caddy service](../services/caddy/README.md), [edge policy](../docs/security/EDGE_POLICY.md), [Sprint 017](../sprints/SPRINT-017.md) |
 | Identity | [identity.md](identity.md) | [Keycloak service](../services/keycloak/README.md), [Sprint 011](../sprints/SPRINT-011.md), [SPIKE-002](../sprints/SPIKE-002.md) |
+| Platform host | [platform-host.md](platform-host.md) | [Host hardening](../docs/security/HOST_HARDENING.md), [security validation](../docs/security/VALIDATION.md), [Sprint 021](../sprints/SPRINT-021.md) |
 
 Add a capability here when its accepted behavior needs a durable cross-sprint
 specification. Do not create a second copy of an existing runbook solely to

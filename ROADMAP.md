@@ -35,7 +35,7 @@ The README links here instead of maintaining a separate sprint summary.
 | Sprint 018 — Origin Trust Hardening | Completed 2026-10-29 | Rotate the origin pull client certificate before 2029-10-28 (audit fails 60 days earlier). |
 | Sprint 019 — Paperless User Isolation | Completed 2026-11-05 | None. |
 | Sprint 020 — Paperless Quote Sync | Completed 2026-11-17 | None. |
-| Sprint 021 — Host and Container Hardening | Approved 2026-12-03 — implementation in progress | SSH (HH-R1) applied 2026-12-03; host firewall (HH-R2) applied 2026-12-04 with boot unit `homelab07-firewall.service`, reboot test (HH-06) passed; `rpcbind` disabled (HH-R3) and container baseline (HH-R4) completed 2026-12-04; data root permissions (HH-R5) applied 2026-12-04; audit checks (HH-R6) remain. |
+| Sprint 021 — Host and Container Hardening | Approved 2026-12-03 — implementation in progress | SSH (HH-R1) applied 2026-12-03; host firewall (HH-R2) applied 2026-12-04 with boot unit `homelab07-firewall.service`, reboot test (HH-06) passed; `rpcbind` disabled (HH-R3) and container baseline (HH-R4) completed 2026-12-04; data root permissions (HH-R5) applied and audit checks (HH-R6) implemented 2026-12-04; closure (living specification, CHANGELOG, backup run HH-13) remains. |
 | SPIKE-001 — oCIS Architecture Validation | Architecture review complete; PoC required | Run the separately gated PoC only when its prerequisites and approval are met. |
 | SPIKE-002 — Identity Source of Truth and SSO | In progress; redirect recovery validation pending | Complete the documented redirect and local recovery validation. |
 | SPIKE-003 — Observability Depth and NAS Command Center | Track A completed through Sprint 014; remaining tracks proposed | Defer other tracks pending separate scope approval. |
