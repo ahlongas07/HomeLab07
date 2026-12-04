@@ -473,3 +473,14 @@ Sprint complete.
   creates on-disk temporary tables routinely, their size cannot be bounded,
   and `tmpfs` usage counts against the memory limit. The README records the
   exception.
+- `mariadb`, deployed 2026-12-04 from `main` with `compose.sh up -d`: healthy
+  8 seconds after the recreate. Keycloak logged one database socket error
+  during the restart and none afterwards.
+  - HH-08: Nextcloud, Keycloak and Paperless are healthy and read from the
+    database; the JuanchoAI API logs no error after the restart; the
+    backup's `mariadb-dump` command produces a full dump; `operation/status.sh`
+    passes.
+  - HH-09: runs as UID `999` with no effective, permitted or bounding
+    capability; `CapDrop=[ALL]`, no `CapAdd`, `no-new-privileges`, memory
+    `1g` and PID limit `256`. Usage after start: about `274 MiB` and `21`
+    threads.
