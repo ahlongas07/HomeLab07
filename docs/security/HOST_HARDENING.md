@@ -17,6 +17,8 @@ Placeholders used in this document:
 | `<nas>` | Host name or LAN address of the platform host |
 | `<operator>` | Unprivileged operator account on the host |
 | `<recovery-key>` | Path of the recovery private key on the device that holds it |
+| `<paperless-root>` | Paperless data root (`PAPERLESS_ROOT`) |
+| `<mariadb-root>` | MariaDB data folder under the platform data root |
 
 Real names, addresses and keys stay in private configuration.
 
@@ -543,3 +545,66 @@ systemctl enable --now rpcbind.socket rpcbind.service
 ```
 
 The Docker daemon files are not changed by this step.
+
+## Data Root Permissions (HH-R5)
+
+### Expected State
+
+| Path | Owner | Mode |
+|---|---|---|
+| `<paperless-root>` and its `consume`, `data`, `export` and `media` folders | The Paperless container user (`PAPERLESS_UID:PAPERLESS_GID`) | `750` |
+| `<mariadb-root>` (the MariaDB data folder under the platform data root) | The MariaDB container user (UID `999`) | `750` |
+
+Other host users can no longer list or enter these folders. The containers
+keep full access as owners. The platform backup reads `<paperless-root>` as
+the operator, which is the same UID as the Paperless container user on the
+target host; it does not read `<mariadb-root>`, because MariaDB is backed up
+through a logical dump. Only the folder modes change: files and subfolders
+keep their modes and owners.
+
+### Pre-checks
+
+As `root`:
+
+```sh
+stat -c '%a %u:%g %n' <paperless-root> <paperless-root>/* <mariadb-root>
+grep -nE 'path *=' /etc/samba/smb.conf
+```
+
+Every folder is owned by its container user, and no file share `path`
+points at `<paperless-root>`, `<mariadb-root>` or a parent of them. A share
+on one of them would lose access for other users; stop and decide before
+continuing.
+
+### Apply
+
+As `root`:
+
+```sh
+chmod 750 <paperless-root> <paperless-root>/consume <paperless-root>/data \
+  <paperless-root>/export <paperless-root>/media
+chmod 750 <mariadb-root>
+```
+
+No container restart is needed.
+
+### Verification
+
+| Check | Command | Expected |
+|---|---|---|
+| HH-11 | `stat -c '%a %u:%g %n'` on the same folders | `750`, owners unchanged |
+| HH-11 | Upload a document in Paperless and wait for its processing | The document is stored and searchable |
+| HH-11 | `operation/status.sh`, then a recreate of MariaDB and Paperless | Both healthy; their consumers connect |
+| HH-13 | `operation/backup-preflight.sh` as the operator | The document state tree is readable |
+| Isolation | As a host user other than the owners: `ls <paperless-root> <mariadb-root>` | `Permission denied` |
+
+The NAS management interface can rewrite a share's mode when its access
+settings are edited there; after such an edit, repeat the `stat` check above.
+
+### Rollback
+
+```sh
+chmod 755 <paperless-root> <paperless-root>/consume <paperless-root>/data \
+  <paperless-root>/export <paperless-root>/media
+chmod 755 <mariadb-root>
+```

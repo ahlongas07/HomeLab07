@@ -660,3 +660,21 @@ Sprint complete.
     `no-new-privileges` and have memory and PID limits; the only added
     capabilities are `NET_BIND_SERVICE` for Caddy and `SETUID` and `SETGID`
     for the Nextcloud cron. HH-R4 is complete.
+
+### Data root permissions (HH-R5) — applied 2026-12-04
+
+- Pre-checks by the project owner as `root`: the Paperless data root and its
+  `consume`, `data`, `export` and `media` folders are owned by the Paperless
+  container user, the MariaDB data folder by UID `999`, all mode `755`; the
+  only file share path is unrelated to them.
+- The project owner applied `chmod 750` to those six folders as `root`;
+  owners are unchanged.
+- HH-11: the operator can no longer list the MariaDB folder and another UID
+  cannot list the Paperless root. After a recreate, MariaDB is healthy in
+  8 seconds and Paperless in about 40 seconds without a permission warning;
+  Paperless writes to `data` and `media` and reads its 87 documents; the
+  Nextcloud, Keycloak and Paperless sync services stay healthy;
+  `operation/status.sh` passes.
+- HH-13 (preflight part): `operation/backup-preflight.sh` as the operator
+  reads the document state. Its only failure is the HomeKit state, which
+  already holds a root-only file from 2025 and is unrelated to this step.
