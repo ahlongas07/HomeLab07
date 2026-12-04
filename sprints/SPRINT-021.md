@@ -494,3 +494,12 @@ Sprint complete.
   `760 MiB` and `55` processes. The JVM's maximum heap follows the limit
   (70%); production uses about `125 MiB` of heap. The rehearsal container was
   removed.
+- `keycloak`, deployed 2026-12-04 from `main` with `compose.sh up -d`:
+  healthy 33 seconds after the recreate, with no error in the log.
+  - HH-08: realm discovery answers `200` and `/admin/` answers `403` on the
+    public route; the administration console answers `200` on the LAN
+    administration site; `operation/status.sh` passes.
+  - HH-09: runs as UID `1000` with no effective, permitted or bounding
+    capability; `CapDrop=[ALL]`, no `CapAdd`, `no-new-privileges`, memory
+    `1536m` and PID limit `512`. Maximum heap `1076 MiB`. Usage after start:
+    about `562 MiB` and `52` processes.
