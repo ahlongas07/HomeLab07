@@ -582,3 +582,18 @@ Sprint complete.
     container runs as root with only `SETUID` and `SETGID` effective, memory
     `1g` and PID limit `64`; both have `no-new-privileges`. Usage after
     start: about `113 MiB` and `7` processes for the web container.
+- HH-08, owner checks on 2026-12-04 after the Keycloak, Paperless and
+  Nextcloud deployments: Nextcloud login through Keycloak SSO, logout and a
+  new login work; in both external libraries the owner uploaded, downloaded
+  and deleted files; Paperless processed an uploaded document with OCR and
+  the owner could sign in and open the documents.
+- `jellyfin`, rehearsed 2026-12-04 in a disposable container on an internal
+  disposable network with empty `config` and `cache` volumes, the host
+  render device and render group; production data was not used. With
+  `read_only: true`, a `64m` `tmpfs` on `/tmp`, `cap_drop: ALL`, no
+  `cap_add`, `no-new-privileges`, `mem_limit: 2g` and `pids_limit: 512`, the
+  server is healthy in 17 seconds, serves the web client, and `ffmpeg`
+  transcodes a 1080p H.264 source to 720p H.264 through VA-API on the render
+  device into `/cache/transcodes`; the process has no effective or bounding
+  capability. The only error is the plugin manifest download, expected
+  without Internet access in the rehearsal network.

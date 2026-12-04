@@ -6,8 +6,17 @@ services:
     user: "${JELLYFIN_UID:?JELLYFIN_UID is required}:${JELLYFIN_GID:?JELLYFIN_GID is required}"
     group_add:
       - "${JELLYFIN_RENDER_GID:?JELLYFIN_RENDER_GID is required}"
+    read_only: true
+    tmpfs:
+      # .NET diagnostic sockets and runtime temporary files; transcodes and
+      # caches live in /cache.
+      - /tmp:rw,noexec,nosuid,size=64m,uid=${JELLYFIN_UID:?JELLYFIN_UID is required},gid=${JELLYFIN_GID:?JELLYFIN_GID is required},mode=1777
+    cap_drop:
+      - ALL
     security_opt:
       - no-new-privileges:true
+    mem_limit: 2g
+    pids_limit: 512
     environment:
       JELLYFIN_PublishedServerUrl: ${JELLYFIN_PUBLISHED_URL:?JELLYFIN_PUBLISHED_URL is required}
       TZ: ${JELLYFIN_TIME_ZONE:?JELLYFIN_TIME_ZONE is required}

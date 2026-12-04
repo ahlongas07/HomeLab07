@@ -244,6 +244,23 @@ media library.
 - Administrator and daily-use accounts remain separate.
 - Real endpoints and environment-specific values remain private.
 
+Container baseline (Sprint 021):
+
+- Runs as `JELLYFIN_UID:JELLYFIN_GID` with the render group, `cap_drop: ALL`,
+  no `cap_add` and `no-new-privileges`. Hardware transcoding through
+  `/dev/dri/renderD128` needs only the device and the render group.
+- Read-only root file system. Writable paths are `/config`, `/cache` (which
+  holds transcodes, images and fonts) and a `64m` `tmpfs` on `/tmp` for the
+  .NET runtime's temporary files.
+- `mem_limit: 2g` and `pids_limit: 512`. Observed usage on the target host is
+  about `200 MiB` and `22` processes at idle; transcoding adds an
+  `ffmpeg` process.
+- At start of a VA-API session `libva` reports that the `iHD` driver failed to
+  initialize; on this GPU generation it falls back to the `i965` driver, which
+  is expected.
+
 ## Related Sprint
 
 See `sprints/SPRINT-007.md`.
+
+Sprint 021 — Host and Container Hardening applies the container baseline.
