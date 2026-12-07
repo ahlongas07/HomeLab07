@@ -36,6 +36,8 @@ services:
       # Redis is configured in config.php; REDIS_HOST is not set because the
       # entrypoint would try to write this file as www-data.
       - ./php/redis-session.ini:/usr/local/etc/php/conf.d/redis-session.ini:ro
+      # Worker limit sized for mem_limit.
+      - ./apache/mpm-prefork.conf:/etc/apache2/mods-available/mpm_prefork.conf:ro
       - ${NEXTCLOUD_LIBRARY_PRIVATE_PATH:?NEXTCLOUD_LIBRARY_PRIVATE_PATH is required}:/mnt/homelab07/library-private
       - ${NEXTCLOUD_LIBRARY_FAMILY_PATH:?NEXTCLOUD_LIBRARY_FAMILY_PATH is required}:/mnt/homelab07/library-family
     networks:

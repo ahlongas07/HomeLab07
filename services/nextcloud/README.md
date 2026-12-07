@@ -37,7 +37,11 @@ services/nextcloud/
 ├── .env.example
 ├── IMPLEMENTATION_NOTES.md
 ├── README.md
-└── compose.yaml
+├── apache/
+│   └── mpm-prefork.conf
+├── compose.yaml
+└── php/
+    └── redis-session.ini
 ```
 
 The private NAS path uses this layout:
@@ -496,6 +500,24 @@ Container baseline (Sprint 021):
   host is about `190 MiB` and `10` processes for the web container and
   `72 MiB` for the cron container; PHP requests are limited to
   `PHP_MEMORY_LIMIT`.
+- Apache runs at most `10` workers (`apache/mpm-prefork.conf`, mounted
+  read-only; the image default is `150`). Opening a folder of new photos
+  requests every thumbnail at once, and each worker that generates one holds
+  about `100 MiB`. On 2026-12-07 this filled the `2g` limit and the host swap
+  and slowed the whole host until the container was restarted. Rehearsed with
+  160 simultaneous previews of new 12-megapixel photos, `2g` without swap and
+  three CPUs:
+
+  | Workers | Previews served | Process memory peak | Out-of-memory kills | Time |
+  |---|---|---|---|---|
+  | `10` | 160 | `1042 MiB` | 0 | 149 s |
+  | `15` | 160 | `1591 MiB` | 0 | 115 s |
+  | `25` | 137 | not measured | 23 | 111 s |
+  | `40` | 110 | not measured | 49 | 326 s |
+
+  While a folder of new photos is processed, other Nextcloud requests wait for
+  a free worker. Generated previews are stored and not computed again. Repeat
+  the rehearsal before raising the workers or lowering `mem_limit`.
 - Exception: the root file systems stay writable (`read_only` is not set).
   The image entrypoint and PHP write to paths in the image, and the
   application tree is updated in place on upgrades.

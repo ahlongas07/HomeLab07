@@ -165,6 +165,10 @@
 
 ### Fixed
 
+- Limit the Nextcloud Apache server to 10 workers with a versioned
+  `apache/mpm-prefork.conf`. With the image default of 150, opening a folder of
+  new photos exceeded the `2g` limit set in Sprint 021, filled the host swap
+  and slowed the whole host on 2026-12-07.
 - Paperless quote sync: a run that fails before completing (invalid token,
   missing Paperless object or an HTTP error at any step) no longer publishes
   zero pending and unresolved files, which silenced the pending and review
