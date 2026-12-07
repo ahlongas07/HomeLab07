@@ -36,8 +36,10 @@ platform_services_reverse() {
     done
 }
 
+# Read-only use. Without --no-optional-locks, "git status" rewrites the index;
+# a backup run as root then leaves it unreadable for the operator.
 project_git() {
-    git -c "safe.directory=${PROJECT_ROOT}" -C "${PROJECT_ROOT}" "$@"
+    git --no-optional-locks -c "safe.directory=${PROJECT_ROOT}" -C "${PROJECT_ROOT}" "$@"
 }
 
 print_header() {

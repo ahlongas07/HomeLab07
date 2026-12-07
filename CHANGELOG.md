@@ -165,6 +165,9 @@
 
 ### Fixed
 
+- Stop the backup from rewriting the Git index: run as `root`, its `git status`
+  left `.git/index` readable only by `root`, and the operator could no longer
+  pull on the platform host.
 - Limit the Nextcloud Apache server to 10 workers with a versioned
   `apache/mpm-prefork.conf`. With the image default of 150, opening a folder of
   new photos exceeded the `2g` limit set in Sprint 021, filled the host swap
