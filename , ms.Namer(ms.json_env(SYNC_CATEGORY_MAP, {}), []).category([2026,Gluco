@@ -1,0 +1,11 @@
+#10 writing image sha256:05b807cf214185e5ced5b843be7e60f0a5bee33b05238adfd145517ae2ffd95d done
+#10 naming to docker.io/homelab07/paperless-medical-sync:sprint-022 done
+#10 DONE 0.5s
+sha256:05b807cf2141
+  model-init           create the Paperless data model (requires an administrator token)
+  retag-preview        list the tags and correspondents that retag would add to the
+  retag                add them; never removes or replaces (Sprint 022; requires an
+    import importlib.machinery as m, importlib.util as u, shutil, sys; sys.dont_write_bytecode=True; l=m.SourceFileLoader(ms, shutil.which(medical-sync)); s=u.spec_from_loader(ms, l); ms=u.module_from_spec(s); l.exec_module(ms); print(tag rules, len(ms.match_rules(SYNC_TAG_RULES)), correspondents, len(ms.match_rules(SYNC_CORRESPONDENT_RULES)), folders, len(ms.json_env(SYNC_CATEGORY_MAP, {})), sensor folder - Lab,Capturas]))
+                                                                                                                                                                                                                                                                                                                                                                                                                                        ^
+SyntaxError: closing parenthesis ']' does not match opening parenthesis '('
+running: homelab07/paperless-medical-sync:sprint-019 healthy
