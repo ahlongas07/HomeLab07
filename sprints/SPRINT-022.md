@@ -349,6 +349,32 @@ marking this Sprint complete.
   history. It does not write owner, rights, tags, correspondent, custom
   fields, title or created date.
 
+- Private values chosen by the project owner on 2026-12-07: a four-page report
+  from the 6 affected documents is `<pilot-document>`, with a result line of
+  that report as `<reference-line>`.
+- Backup: run by the project owner as `root` on 2026-12-07 at 12:01,
+  successful. No document was added or modified between it and the pilot.
+- Setting deployed on 2026-12-07; Paperless healthy after 43 seconds.
+- Pilot (MQ-04), 2026-12-07: the reprocess task finished in 6 seconds.
+  Distinct words missing against the text layer went from 55 to 0 of 165, no
+  decimal value is missing, and `<reference-line>` is now found as a whole
+  word. Fifteen compared attributes are unchanged, including owner, view
+  rights, tags, correspondent, type, custom fields, title, created date and
+  the original file; no other document changed. Peak container memory was
+  `1247 MiB` of `2048 MiB`, without an out-of-memory kill.
+
+- The project owner found no out-of-memory message in the kernel log after
+  the pilot. A search for the reference term as the exam owner finds the
+  pilot, and its preview and thumbnail load.
+- MQ-03, 2026-12-07: the other five `<affected-documents>` were reprocessed one
+  at a time at the project owner's request, in 4 to 19 seconds each. Distinct
+  words missing against the text layer went from 35, 69, 127, 136 and 68 to 0,
+  and no decimal value is missing. For each one, the same fifteen attributes
+  and every other document are unchanged. Peak container memory was `1364 MiB`
+  of `2048 MiB`, without an out-of-memory kill in the container's counters.
+- The rest of the archive is not reprocessed: the text of the other 56
+  born-digital PDFs already matches their text layer.
+
 ### Starting state of the other requirements, 2026-12-07
 
 - MQ-18: no document, tag, correspondent or document type is without owner.
@@ -357,3 +383,26 @@ marking this Sprint complete.
 - MQ-15: only the workflow that shares quotations exists; no workflow assigns
   a default owner.
 - MQ-07: no exam has a correspondent.
+
+### Correspondents, tags and document type (MQ-07 to MQ-11) — in progress
+
+- Starting state, 2026-12-07: 35 of 84 exams (42%) have no category. The match
+  rules were entered by hand in Paperless. The laboratory category holds a
+  regular expression saved as a word list, so it matches nothing. The only
+  correspondent has a rule that matches 26 exams and is assigned to none:
+  Paperless applies rules with the rights of the uploading user, and
+  `sync-medico` could not view correspondents.
+- Implemented: `SYNC_TAG_RULES` and `SYNC_CORRESPONDENT_RULES` in private
+  configuration, reconciled by `model-init`; the `Resumen` type; and
+  `retag-preview` and `retag`, which only add.
+- Deviation from MQ-07: `sync-medico` also views the managed correspondents
+  and holds `view_correspondent`; MQ-09 cannot work without it.
+- Decided by the project owner on 2026-12-07: sensor reports get their own
+  category, taken from their source folder; the existing correspondent is the
+  provider of the exams; one clinical history becomes `Resumen` without its six
+  categories.
+- Plan computed with the repository code on live data, without writes: 32
+  exams gain a category (20 from the source folder, 12 from the laboratory
+  rule) and 25 gain a correspondent, none ambiguous. Three exams stay without
+  category. The rule evaluation matches Paperless on every other rule and exam.
+- The analyte-group tags of MQ-08 wait for the private list.

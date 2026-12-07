@@ -1,4 +1,4 @@
-"""Tests for model-init read-only users (Sprint 015 enhancement, Sprint 019 isolation).
+"""Tests for model-init and retag (Sprint 015 enhancement, Sprint 019 isolation, Sprint 022 rules).
 
 Standard library only; Paperless is replaced by an in-memory fake. Run from the
 repository root:
@@ -7,6 +7,7 @@ repository root:
 """
 
 import io
+import json
 import os
 import sys
 import unittest
@@ -79,7 +80,7 @@ class FakePaperless(ms.Paperless):
         return {}
 
 
-class ModelInitTest(unittest.TestCase):
+class AdminCommandCase(unittest.TestCase):
     def setUp(self):
         FakePaperless.reset()
         self.addCleanup(setattr, ms, "Paperless", ms.Paperless)
@@ -91,6 +92,8 @@ class ModelInitTest(unittest.TestCase):
             "SYNC_OWNER_USERNAME": OWNER,
             "SYNC_CATEGORY_MAP": '{"laboratorio": "Laboratorio"}',
             "SYNC_READER_USERNAMES": "",
+            "SYNC_TAG_RULES": "",
+            "SYNC_CORRESPONDENT_RULES": "",
         }
         for name in self.env:
             self.addCleanup(os.environ.pop, name, None)
@@ -126,6 +129,8 @@ class ModelInitTest(unittest.TestCase):
     def workflow(self):
         return FakePaperless.state["workflows"][0]
 
+
+class ModelInitTest(AdminCommandCase):
     def test_without_readers_behaves_as_before(self):
         self.assertEqual(self.run_model_init("[]"), ms.EXIT_OK)
         sync_id = self.sync_id()
@@ -278,6 +283,126 @@ class ModelInitTest(unittest.TestCase):
         with self.assertRaises(SystemExit) as raised:
             self.run_model_init(f'["{READER}"]')
         self.assertIn("differs from the Sprint 015 contract", str(raised.exception))
+
+
+class RulesTest(AdminCommandCase):
+    """Match rules, document type Resumen and additive retag (MQ-07 to MQ-11)."""
+
+    TAGS = {"Laboratorio": {"algorithm": "regex", "match": r"\b(alpha|xyz)\b"},
+            "grupo-a": {"algorithm": "any", "match": 'xyz "two words"'}}
+    LABS = {"Lab One": {"algorithm": "any", "match": "labone"}, "Lab Two": {"algorithm": "literal", "match": "lab two"}}
+
+    def setUp(self):
+        super().setUp()
+        self.env["SYNC_CATEGORY_MAP"] = '{"laboratorio": "Laboratorio", "sensor": "Sensor"}'
+        self.env["SYNC_TAG_RULES"] = json.dumps(self.TAGS)
+        self.env["SYNC_CORRESPONDENT_RULES"] = json.dumps(self.LABS)
+
+    def by_name(self, collection, name):
+        return next(i for i in FakePaperless.state[collection] if i["name"] == name)
+
+    def document(self, ident, content="", path="2024/other/a.pdf", tags=(), **extra):
+        field = self.by_name("custom_fields", ms.FIELD_PATH)["id"]
+        medical = self.by_name("tags", ms.TAG_MEDICAL)["id"]
+        return {"id": ident, "owner": OWNER_ID, "content": content, "correspondent": None,
+                "document_type": self.by_name("document_types", ms.DOCUMENT_TYPE)["id"],
+                "tags": [medical, *(self.by_name("tags", n)["id"] for n in tags)],
+                "custom_fields": [{"field": field, "value": path}], **extra}
+
+    def edits(self):
+        result = {}
+        for _, path, body in self.writes:
+            self.assertEqual(path, "/api/documents/bulk_edit/")
+            self.assertIn(body["method"], ("modify_tags", "set_correspondent"))
+            self.assertFalse(body["parameters"].get("remove_tags"))
+            key = body["parameters"].get("add_tags", [body["parameters"].get("correspondent")])[0]
+            result[key] = sorted(body["documents"])
+        return result
+
+    def test_rules_are_created_owned_and_shared(self):
+        self.run_model_init(f'["{READER}"]')
+        for collection, name in (("tags", "Laboratorio"), ("tags", "grupo-a"), ("correspondents", "Lab One"),
+                                 ("document_types", ms.TYPE_SUMMARY)):
+            item = self.by_name(collection, name)
+            self.assertEqual(item["owner"], OWNER_ID)
+            self.assertEqual(item["permissions"]["view"], {"users": [self.sync_id(), READER_ID], "groups": []})
+            self.assertEqual(item["permissions"]["change"], {"users": [], "groups": []})
+        self.assertEqual(self.by_name("tags", "Laboratorio")["matching_algorithm"], 4)
+        self.assertIn("view_correspondent", ms.SYNC_PERMISSIONS)
+
+    def test_wrong_algorithm_in_paperless_is_reconciled(self):
+        FakePaperless.state["tags"].append({"id": 905, "name": "Laboratorio", "owner": OWNER_ID,
+                                            "matching_algorithm": 1, "match": "old"})
+        self.run_model_init()
+        tag = self.by_name("tags", "Laboratorio")
+        self.assertEqual((tag["id"], tag["matching_algorithm"], tag["match"]),
+                         (905, 4, self.TAGS["Laboratorio"]["match"]))
+
+    def test_tag_without_rule_keeps_manual_matching(self):
+        FakePaperless.state["tags"].append({"id": 906, "name": "Sensor", "owner": OWNER_ID,
+                                            "matching_algorithm": 1, "match": "manual"})
+        self.run_model_init()
+        self.assertEqual(self.by_name("tags", "Sensor")["match"], "manual")
+
+    def test_invalid_rules_stop_before_any_change(self):
+        for rule in ({"algorithm": "any", "match": r"\b(a|b)\b"}, {"algorithm": "regex", "match": r"\b(a"},
+                     {"algorithm": "regex", "match": "hdl"}, {"algorithm": "auto", "match": "a"},
+                     {"algorithm": "any", "match": " "}, "a"):
+            self.env["SYNC_TAG_RULES"] = json.dumps({"T": rule})
+            with self.assertRaises(SystemExit, msg=str(rule)):
+                self.run_model_init()
+        self.env["SYNC_TAG_RULES"] = json.dumps({ms.TAG_MEDICAL: {"algorithm": "any", "match": "a"}})
+        with self.assertRaises(SystemExit):
+            self.run_model_init()
+        self.assertEqual(self.writes, [])
+
+    def test_rule_matches_whole_words_only(self):
+        rule = {"matching_algorithm": 1, "match": 'xyz "two words"'}
+        self.assertTrue(ms.rule_matches(rule, "result XYZ: 1"))
+        self.assertTrue(ms.rule_matches(rule, "two\n words"))
+        self.assertFalse(ms.rule_matches(rule, "wxyzw two other words"))
+        self.assertFalse(ms.rule_matches({**rule, "matching_algorithm": 2}, "xyz"))
+
+    def prepare_documents(self):
+        self.run_model_init(f'["{READER}"]')
+        summary = self.by_name("document_types", ms.TYPE_SUMMARY)["id"]
+        FakePaperless.state["documents"] = [
+            self.document(1, "alpha labone"),
+            self.document(2, "alpha xyz", path="2024/Sensor/Capturas/a.png"),
+            self.document(3, "alpha labone lab two", tags=["Sensor"]),
+            self.document(4, "alpha xyz labone", document_type=summary),
+            self.document(5, "alpha labone", owner=OTHER_ID),
+            self.document(6, "xyz labone", tags=["Laboratorio", "grupo-a"], correspondent=999),
+        ]
+        self.writes.clear()
+
+    def test_retag_only_adds_missing_metadata(self):
+        self.prepare_documents()
+        self.assertEqual(self.run_command(ms.command_retag), ms.EXIT_OK)
+        self.assertEqual(self.edits(), {
+            self.by_name("tags", "Laboratorio")["id"]: [1],
+            self.by_name("tags", "Sensor")["id"]: [2],
+            self.by_name("tags", "grupo-a")["id"]: [2],
+            self.by_name("correspondents", "Lab One")["id"]: [1],
+        })
+        self.assertIn("WARNING several correspondents match; assign by hand: ids 3", self.messages)
+
+    def test_retag_preview_writes_nothing(self):
+        self.prepare_documents()
+        self.assertEqual(self.run_command(ms.command_retag_preview), ms.EXIT_OK)
+        self.assertEqual(self.writes, [])
+        self.assertIn("would add tag Laboratorio to 1 exams: ids 1", self.messages)
+
+    def test_retag_requires_model_init(self):
+        with self.assertRaises(SystemExit):
+            self.run_command(ms.command_retag)
+        self.assertEqual(self.writes, [])
+
+    def test_reader_cleanup_keeps_rule_tags(self):
+        self.run_model_init(f'["{READER}"]')
+        self.writes.clear()
+        self.run_command(ms.command_reader_cleanup)
+        self.assertEqual(self.writes, [])
 
 
 if __name__ == "__main__":

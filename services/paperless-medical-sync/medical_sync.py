@@ -8,6 +8,10 @@ Commands:
   model-init           create the Paperless data model (requires an administrator token)
   reader-cleanup       remove read-only users from tags and correspondents outside
                        their scope (one-off, Sprint 019; requires an administrator token)
+  retag-preview        list the tags and correspondents that retag would add to the
+                       archived exams; nothing is written (requires an administrator token)
+  retag                add them; never removes or replaces (Sprint 022; requires an
+                       administrator token)
   next-delay           print seconds until the next scheduled run
   wait-ready           wait until Paperless answers HTTP (used once at start-up)
   wait-change SECONDS  wait up to SECONDS for a stable change in the source folder
@@ -38,6 +42,7 @@ import uuid
 
 API_VERSION = 10
 DOCUMENT_TYPE = "Examen médico"
+TYPE_SUMMARY = "Resumen"
 TAG_MEDICAL = "medico"
 TAG_REVIEW_DATE = "revisar-fecha"
 TAG_REVIEW_TITLE = "revisar-titulo"
@@ -49,6 +54,8 @@ SYNC_PERMISSIONS = [
     "view_document",
     "add_document",
     "view_tag",
+    # Paperless applies match rules with the rights of the uploading user.
+    "view_correspondent",
     "view_documenttype",
     "view_customfield",
     "view_paperlesstask",
@@ -66,6 +73,7 @@ READER_PERMISSIONS = [
 
 # Paperless enums used by the workflow definition.
 MATCH_NONE = 0
+MATCH_ALGORITHMS = {"any": 1, "all": 2, "literal": 3, "regex": 4}
 TRIGGER_DOCUMENT_ADDED = 2
 SOURCE_API_UPLOAD = 2
 ACTION_ASSIGNMENT = 1
@@ -734,8 +742,11 @@ def ensure(api, path, name, payload):
     return created["id"]
 
 
-def ensure_shared(api, path, name, payload, sharing):
+def ensure_shared(api, path, name, payload, sharing, rule=None):
     """Create or reconcile an owned object: exam owner + view for sync-medico.
+
+    With a match rule, the rule is reconciled too; without one, the matching
+    configured in Paperless is left as it is.
 
     Names are unique per owner, so another owner may hold the same name. Only an
     object of the exam owner, or else one without owner, is reconciled; objects
@@ -745,10 +756,10 @@ def ensure_shared(api, path, name, payload, sharing):
     item = (api.find_by_name(path, name, accept=lambda i: i.get("owner") == owner_id)
             or api.find_by_name(path, name, accept=lambda i: i.get("owner") is None))
     if item:
-        api.request("PATCH", f"{path}{item['id']}/", body=sharing)
-        log(f"reconciled {path} {name} owner and permissions")
+        api.request("PATCH", f"{path}{item['id']}/", body={**sharing, **(rule or {})})
+        log(f"reconciled {path} {name} owner and permissions{' and match rule' if rule else ''}")
         return item["id"]
-    created = api.post(path, {**payload, **sharing})
+    created = api.post(path, {**payload, **sharing, **(rule or {})})
     log(f"created {path} {name}")
     return created["id"]
 
@@ -764,8 +775,54 @@ def reader_usernames(owner_username):
     return readers
 
 
-def managed_tag_names(category_map):
-    return (TAG_MEDICAL, TAG_REVIEW_DATE, TAG_REVIEW_TITLE, *sorted(set(category_map.values())))
+def match_rules(variable):
+    """Return {name: Paperless matching fields} from a private JSON variable.
+
+    Format: {"Name": {"algorithm": "any|all|literal|regex", "match": "..."}}.
+    Every rule is validated before the first write. A regular expression saved
+    as a word list matches nothing, and one without a word boundary matches
+    short names inside other words, so both are refused.
+    """
+    configured = json_env(variable, {})
+    if not isinstance(configured, dict):
+        raise SystemExit(f"{variable} must be a JSON object")
+    rules = {}
+    for name, rule in configured.items():
+        algorithm = rule.get("algorithm") if isinstance(rule, dict) else None
+        match = rule.get("match") if isinstance(rule, dict) else None
+        if not name.strip() or algorithm not in MATCH_ALGORITHMS or not isinstance(match, str) or not match.strip():
+            raise SystemExit(f"{variable}: rule {name!r} needs an algorithm ({', '.join(MATCH_ALGORITHMS)}) and a match")
+        if algorithm == "regex":
+            try:
+                re.compile(match)
+            except re.error:
+                raise SystemExit(f"{variable}: rule {name!r} is not a valid regular expression") from None
+            if "\\b" not in match:
+                raise SystemExit(f"{variable}: rule {name!r} needs a word boundary (\\b)")
+        elif re.search(r"[\\|()\[\]]", match):
+            raise SystemExit(f"{variable}: rule {name!r} looks like a regular expression; use algorithm regex")
+        if fold(name) in {fold(n) for n in (TAG_MEDICAL, TAG_REVIEW_DATE, TAG_REVIEW_TITLE)}:
+            raise SystemExit(f"{variable}: {name!r} is assigned by the sync and cannot have a match rule")
+        rules[nfc(name.strip())] = {"matching_algorithm": MATCH_ALGORITHMS[algorithm],
+                                    "match": match, "is_insensitive": True}
+    return rules
+
+
+def rule_matches(rule, content):
+    """Evaluate a match rule on document content as Paperless-ngx 3.4 does."""
+    algorithm, match = rule["matching_algorithm"], rule["match"]
+    if algorithm == MATCH_ALGORITHMS["regex"]:
+        return bool(re.search(match, content, re.IGNORECASE))
+    if algorithm == MATCH_ALGORITHMS["literal"]:
+        return bool(re.search(rf"\b{re.escape(match)}\b", content, re.IGNORECASE))
+    terms = [(quoted or word).split() for quoted, word in re.findall(r'"([^"]+)"|(\S+)', match)]
+    found = (re.search(r"\b" + r"\s+".join(map(re.escape, term)) + r"\b", content, re.IGNORECASE)
+             for term in terms if term)
+    return any(found) if algorithm == MATCH_ALGORITHMS["any"] else all(found)
+
+
+def managed_tag_names(category_map, tag_rules=()):
+    return (TAG_MEDICAL, TAG_REVIEW_DATE, TAG_REVIEW_TITLE, *sorted({*category_map.values(), *tag_rules}))
 
 
 def reader_scope(api, owner_id, tag_names):
@@ -884,15 +941,109 @@ def admin_session():
 
 def command_reader_cleanup():
     """One-off Sprint 019 cleanup of view rights granted by earlier model-init runs."""
+    tag_rules = match_rules("SYNC_TAG_RULES")
     api, owner_id, _, reader_ids, category_map = admin_session()
     if not reader_ids:
         raise SystemExit("SYNC_READER_USERNAMES is empty; nothing to clean up")
-    total = revoke_readers_outside_scope(api, reader_ids, owner_id, managed_tag_names(category_map))
+    total = revoke_readers_outside_scope(api, reader_ids, owner_id, managed_tag_names(category_map, tag_rules))
     log(f"Cleanup complete: {total} objects changed. Revoke the temporary administrator token now.")
     return EXIT_OK
 
 
+def owned_by_name(api, path, owner_id, names):
+    """Return {name: id} for objects of the exam owner; every name must exist."""
+    wanted = {nfc(name).casefold(): name for name in names}
+    found = {}
+    for item in api.all_results(path):
+        name = wanted.get(nfc(str(item.get("name", ""))).casefold())
+        if name and item.get("owner") == owner_id:
+            found[name] = item["id"]
+    if missing := sorted(set(names) - set(found)):
+        raise SystemExit(f"Missing Paperless object {missing[0]!r}; run model-init first")
+    return found
+
+
+def retag_plan(api, owner_id, category_map, tag_rules, correspondent_rules):
+    """Return (tags, correspondents, ambiguous) that archived exams lack.
+
+    Additive only. The category comes from the source folder; a content rule
+    adds a category only to an exam that has none. Other rule tags are added
+    wherever they match. A correspondent is set only on an exam without one
+    and when exactly one rule matches. Summaries are skipped: they mention
+    every specialty.
+    """
+    categories = set(category_map.values())
+    tags = owned_by_name(api, "/api/tags/", owner_id, {TAG_MEDICAL, *categories, *tag_rules})
+    correspondents = owned_by_name(api, "/api/correspondents/", owner_id, correspondent_rules)
+    summary = owned_by_name(api, "/api/document_types/", owner_id, {TYPE_SUMMARY})[TYPE_SUMMARY]
+    path_field = api.find_by_name("/api/custom_fields/", FIELD_PATH)
+    if not path_field:
+        raise SystemExit(f"Missing Paperless object {FIELD_PATH!r}; run model-init first")
+    namer = Namer(category_map, [])
+    add_tags, set_correspondents, ambiguous = {}, {}, []
+    for document in api.all_results(
+            "/api/documents/", tags__id__all=tags[TAG_MEDICAL],
+            fields="id,owner,tags,correspondent,document_type,custom_fields,content"):
+        if document.get("owner") != owner_id or document.get("document_type") == summary:
+            continue
+        current = set(document.get("tags") or [])
+        content = document.get("content") or ""
+        source = next((f.get("value") for f in document.get("custom_fields") or []
+                       if f.get("field") == path_field["id"]), None) or ""
+        folder_category = namer.category(source.split("/")[:-1])
+        has_category = bool(folder_category) or any(tags[name] in current for name in categories)
+        matched = {name for name, rule in tag_rules.items()
+                   if (name not in categories or not has_category) and rule_matches(rule, content)}
+        if folder_category:
+            matched.add(folder_category)
+        for name in matched:
+            if tags[name] not in current:
+                add_tags.setdefault(name, []).append(document["id"])
+        if document.get("correspondent") is None:
+            names = [name for name, rule in correspondent_rules.items() if rule_matches(rule, content)]
+            if len(names) == 1:
+                set_correspondents.setdefault(names[0], []).append(document["id"])
+            elif names:
+                ambiguous.append(document["id"])
+    return ({tags[name]: (name, ids) for name, ids in add_tags.items()},
+            {correspondents[name]: (name, ids) for name, ids in set_correspondents.items()}, ambiguous)
+
+
+def command_retag(apply=True):
+    """One-time assignment of new rules to archived exams (Sprint 022, MQ-10)."""
+    tag_rules = match_rules("SYNC_TAG_RULES")
+    correspondent_rules = match_rules("SYNC_CORRESPONDENT_RULES")
+    api, owner_id, _, _, category_map = admin_session()
+    tags, correspondents, ambiguous = retag_plan(api, owner_id, category_map, tag_rules, correspondent_rules)
+    verb = "added" if apply else "would add"
+    for tag_id, (name, ids) in sorted(tags.items()):
+        if apply:
+            api.post("/api/documents/bulk_edit/", {
+                "documents": ids, "method": "modify_tags",
+                "parameters": {"add_tags": [tag_id], "remove_tags": []}})
+        log(f"{verb} tag {name} to {len(ids)} exams: ids {', '.join(map(str, sorted(ids)))}")
+    for correspondent_id, (name, ids) in sorted(correspondents.items()):
+        if apply:
+            api.post("/api/documents/bulk_edit/", {
+                "documents": ids, "method": "set_correspondent",
+                "parameters": {"correspondent": correspondent_id}})
+        log(f"{verb} correspondent {name} to {len(ids)} exams: ids {', '.join(map(str, sorted(ids)))}")
+    if ambiguous:
+        log(f"WARNING several correspondents match; assign by hand: ids {', '.join(map(str, sorted(ambiguous)))}")
+    if not tags and not correspondents:
+        log("Nothing to add.")
+    log(f"{'Retag' if apply else 'Preview'} complete. Revoke the temporary administrator token now.")
+    return EXIT_OK
+
+
+def command_retag_preview():
+    return command_retag(apply=False)
+
+
 def command_model_init():
+    # Validated before the first write.
+    tag_rules = match_rules("SYNC_TAG_RULES")
+    correspondent_rules = match_rules("SYNC_CORRESPONDENT_RULES")
     api, owner_id, readers, reader_ids, category_map = admin_session()
 
     sync_user = api.find_by_name("/api/users/", SYNC_USERNAME, field="username")
@@ -942,12 +1093,15 @@ def command_model_init():
     no_matching = {"matching_algorithm": MATCH_NONE, "match": ""}
     type_id = ensure_shared(api, "/api/document_types/", DOCUMENT_TYPE,
                             {"name": DOCUMENT_TYPE, **no_matching}, sharing)
+    ensure_shared(api, "/api/document_types/", TYPE_SUMMARY, {"name": TYPE_SUMMARY, **no_matching}, sharing)
     medical_tag = None
-    for name in managed_tag_names(category_map):
+    for name in managed_tag_names(category_map, tag_rules):
         tag_id = ensure_shared(api, "/api/tags/", name,
-                               {"name": name, "is_inbox_tag": False, **no_matching}, sharing)
+                               {"name": name, "is_inbox_tag": False, **no_matching}, sharing, tag_rules.get(name))
         if name == TAG_MEDICAL:
             medical_tag = tag_id
+    for name, rule in correspondent_rules.items():
+        ensure_shared(api, "/api/correspondents/", name, {"name": name, **no_matching}, sharing, rule)
     for name in (FIELD_PATH, FIELD_HASH):
         ensure(api, "/api/custom_fields/", name, {"name": name, "data_type": "string"})
 
@@ -978,7 +1132,7 @@ def command_model_init():
         create_workflow(api, owner_id, viewers, type_id, medical_tag)
 
     if reader_ids:
-        grant_readers(api, reader_ids, owner_id, managed_tag_names(category_map), medical_tag)
+        grant_readers(api, reader_ids, owner_id, managed_tag_names(category_map, tag_rules), medical_tag)
     if warn_unowned(api):
         log("Data model ready with warnings: assign an owner to the objects listed above. "
             "Revoke the temporary administrator token now.")
@@ -1092,6 +1246,8 @@ def main(arguments):
         "preview": command_preview,
         "model-init": command_model_init,
         "reader-cleanup": command_reader_cleanup,
+        "retag-preview": command_retag_preview,
+        "retag": command_retag,
         "next-delay": command_next_delay,
         "wait-ready": command_wait_ready,
         "wait-change": command_wait_change,

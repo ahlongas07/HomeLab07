@@ -86,6 +86,8 @@ chmod 600 ../HomeLab07.private/env/paperless-medical-sync.env
 | `SYNC_OWNER_USERNAME` | Paperless user that owns every exam |
 | `SYNC_READER_USERNAMES` | JSON list of existing Paperless users with read-only access to exams (`model-init` only; default `[]`) |
 | `SYNC_CATEGORY_MAP` | JSON: folder name → category tag |
+| `SYNC_TAG_RULES` | JSON: tag → match rule on exam content (`model-init` and `retag` only; default none) |
+| `SYNC_CORRESPONDENT_RULES` | JSON: laboratory → match rule on exam content (`model-init` and `retag` only; default none) |
 | `SYNC_PERSONAL_PATTERNS` | JSON list of case-insensitive regular expressions removed from titles and masked in logs |
 | `PAPERLESS_SYNC_TOKEN` | Secret: `sync-medico` API token |
 | `PDF_PASSWORDS` | Secret: JSON list of PDF passwords tried in order |
@@ -111,13 +113,20 @@ again), or, if it was created in the Paperless interface, grant `sync-medico`
 view permission on it. Otherwise every run stops with
 `Missing Paperless object`.
 
-Files outside a category folder can still receive a category through Paperless
-content matching configured on the category tags in the interface. This is
-manual configuration: `model-init` creates new tags without matching and never
-changes the matching of existing tags, so the rules survive re-runs but not a
-rebuild of Paperless without its database. Keep the rules in the private
-operational evidence so they can be recreated, and check that they only tag
-exams.
+<a id="match-rules"></a>
+Files outside a category folder can still receive a category, an analyte tag
+or a laboratory from their content. Each rule in `SYNC_TAG_RULES` and
+`SYNC_CORRESPONDENT_RULES` is
+`{"algorithm": "any|all|literal|regex", "match": "..."}`; matching ignores
+case. `model-init` creates the tag or correspondent, or reconciles its rule,
+owner and viewers, and Paperless applies the rules to every new exam. It
+refuses a regular expression saved as a word list, which matches nothing, and
+one without `\b`, which finds short names inside other words. The contract
+tags `medico`, `revisar-fecha` and `revisar-titulo` cannot have a rule.
+
+Paperless applies rules with the rights of the uploading user, so
+`sync-medico` holds `view_correspondent` and view on each managed laboratory.
+A tag without a rule keeps the matching configured in Paperless.
 
 ## Deployment
 
@@ -149,9 +158,10 @@ Follow this order. Steps 1–3 run once.
    asks for the workflow to be deleted and the command run again.
 
    On every run it also replaces the owner and the view and change
-   permissions of the `Examen médico` document type and of every contract tag
-   (`medico`, `revisar-fecha`, `revisar-titulo` and the categories in
-   `SYNC_CATEGORY_MAP`). The exam owner becomes the owner; `sync-medico` and
+   permissions of the `Examen médico` and `Resumen` document types, of the
+   laboratories in `SYNC_CORRESPONDENT_RULES` and of every contract tag
+   (`medico`, `revisar-fecha`, `revisar-titulo`, the categories in
+   `SYNC_CATEGORY_MAP` and the tags in `SYNC_TAG_RULES`). The exam owner becomes the owner; `sync-medico` and
    the read-only users get view; nobody else gets either: permissions granted
    by hand to other users or groups on those objects are removed and must be
    granted again afterwards. Paperless names are unique per owner, so another
@@ -203,6 +213,25 @@ Follow this order. Steps 1–3 run once.
    ./operation/compose.sh paperless-medical-sync run --rm \
      paperless-medical-sync medical-sync reader-cleanup
    ```
+
+   <a id="retag"></a>
+   New rules do not reach archived exams by themselves. After `model-init`,
+   review what would be added, then add it. Both commands use the same
+   temporary superuser token and list document ids:
+
+   ```bash
+   ./operation/compose.sh paperless-medical-sync run --rm \
+     paperless-medical-sync medical-sync retag-preview
+   ./operation/compose.sh paperless-medical-sync run --rm \
+     paperless-medical-sync medical-sync retag
+   ```
+
+   `retag` only adds. It takes the category from the source folder, uses a
+   content rule for a category only when the exam has none, adds the other rule
+   tags wherever they match, and sets the laboratory only when the exam has
+   none and exactly one rule matches. Documents of type `Resumen`, which the
+   owner assigns by hand, are skipped because they mention every specialty. A
+   second run adds nothing.
 
    Removing a user from the list does **not** revoke its access, because the
    merge only adds permissions. Adding, rotating and revoking read-only
@@ -342,7 +371,9 @@ permissions, idempotent reruns, a missing user stopping without writes, the
 owner or `sync-medico` rejected as readers and workflow drift. Sprint 019 adds
 objects of another owner never shared or reassigned (ISO-01), an unowned
 contract tag adopted, `reader-cleanup` removing only the read-only users and
-changing nothing on a second run, and the unowned-object warning.
+changing nothing on a second run, and the unowned-object warning. Sprint 022
+adds managed match rules, invalid rules stopping without writes, a wrong
+algorithm reconciled, and `retag` adding only what is missing.
 
 ```bash
 ./operation/compose.sh paperless-medical-sync ps
@@ -491,3 +522,4 @@ policy removes them.
 
 - Sprint 015 — Medical Records Ingestion
 - Sprint 019 — Paperless User Isolation
+- Sprint 022 — Medical Archive Quality and Paperless Read-Access Hardening
