@@ -57,6 +57,11 @@
 
 ### Added
 
+- Manage the match rules of medical tags and laboratories from private
+  configuration (`SYNC_TAG_RULES`, `SYNC_CORRESPONDENT_RULES`), add the `Resumen`
+  document type and add `retag-preview` and `retag`, which add missing
+  categories and laboratories to archived exams (Sprint 022). `sync-medico`
+  gains `view_correspondent`, without which Paperless never assigned one.
 - Add Sprint 020 Paperless quote sync (`services/paperless-quote-sync`): a
   standard-library container that archives the quote PDFs the JuanchoAI API
   writes to a NAS folder into Paperless-ngx as `juanchoai`, enforcing the
@@ -165,6 +170,9 @@
 
 ### Fixed
 
+- Keep the searchable text of born-digital PDFs in Paperless-ngx: archive files
+  are PDF instead of PDF/A (`PAPERLESS_OCR_OUTPUT_TYPE=pdf`), because the
+  conversion separated the letters of some reports (Sprint 022).
 - Stop the backup from rewriting the Git index: run as `root`, its `git status`
   left `.git/index` readable only by `root`, and the operator could no longer
   pull on the platform host.

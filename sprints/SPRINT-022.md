@@ -384,6 +384,22 @@ marking this Sprint complete.
   a default owner.
 - MQ-07: no exam has a correspondent.
 
+### Dates (MQ-05 and MQ-06) — in progress
+
+- 2026-12-07: the created date of the 82 exams other than the summary was
+  compared with the dates in their content. The project owner reviewed the
+  differences.
+- MQ-06: nine dates corrected on 2026-12-07. Eight follow a labelled sample,
+  exam or admission date in the report; one has a wrong year in its file name,
+  confirmed by the project owner. Only the created date changed.
+- Causes: the file name carries the download, delivery or reception date
+  (most cases) or a wrong year; a report without a date in its path received
+  one from its content with day and month exchanged.
+- Seven dates that come from their folder differ from the content and were
+  accepted by the project owner. Two reports still wait for an answer.
+- Limits: in 45 exams the created date appears in the content without a clear
+  label, and 8 have no date to compare, so these are not confirmed.
+
 ### Correspondents, tags and document type (MQ-07 to MQ-11) — in progress
 
 - Starting state, 2026-12-07: 35 of 84 exams (42%) have no category. The match
@@ -405,4 +421,23 @@ marking this Sprint complete.
   exams gain a category (20 from the source folder, 12 from the laboratory
   rule) and 25 gain a correspondent, none ambiguous. Three exams stay without
   category. The rule evaluation matches Paperless on every other rule and exam.
+- Deployed on 2026-12-07: image `sprint-022`, rules in private configuration,
+  `model-init` and `retag-preview` run by the project owner with a temporary
+  token. The preview matched the computed plan document by document. The next
+  sync recognized every exam and uploaded none.
+- MQ-10, 2026-12-07: the project owner ran `retag`. Against a snapshot taken
+  before it, 12 exams gained the laboratory category, 20 the sensor category
+  and 25 the correspondent. No tag was removed, no correspondent was replaced
+  and no other metadata, right or content changed.
+- MQ-11: `Resumen` exists, owned by the exam owner and viewed by the medical
+  readers. The clinical history has that type and no category.
+- Result: `retag` left 79 of the 82 exams other than the summary with a
+  category (96%, from 58%). The project owner identified the other three, which
+  were assigned by hand on 2026-12-07; every exam now has one.
+- Duplicate: the project owner chose one of two reports with the same results
+  and removed the other source file; its document is in the Paperless trash.
+  Every decimal value and the two image-only pages were confirmed in the report
+  that stays. A sync afterwards did not upload it again. The report that stays
+  carries the reception date instead of the sample date and belongs to
+  `<wrong-date-documents>` (MQ-06).
 - The analyte-group tags of MQ-08 wait for the private list.
