@@ -1,6 +1,6 @@
 # SPRINT-022 — Medical Archive Quality and Paperless Read-Access Hardening
 
-**Status:** Proposed
+**Status:** Approved 2026-12-07 — implementation in progress
 
 **Classification:** Platform Enhancement
 
@@ -322,3 +322,38 @@ here. Residual work expected:
 Detailed private evidence remains in its approved private location. Update
 `specs/medical-records.md`, `specs/quote-archive.md` and the ROADMAP before
 marking this Sprint complete.
+
+### Text fidelity (MQ-01 to MQ-04) — in progress
+
+- Cause found on 2026-12-07, read-only on the target host: no result line is
+  missing. Paperless converts each archive file to PDF/A, and for PDFs from
+  one report generator that conversion separates the letters of every word.
+  Paperless reads the searchable content from the converted file, so a search
+  for the whole word finds nothing.
+  `PAPERLESS_ARCHIVE_FILE_GENERATION=always` triggers the conversion; the OCR
+  mode (`auto`), cleaning and deskew are the 3.4.1 defaults and are not the
+  cause.
+- Extent: 6 of the 62 born-digital PDFs in the archive, all medical, lose
+  between 33% and 59% of their distinct words for search. The document first
+  proposed as `<pilot-document>` is not one of them, and neither its text
+  layer nor its rendered pages contain the first proposed `<reference-line>`.
+  Both placeholders need a new private value.
+- Setting chosen: `PAPERLESS_OCR_OUTPUT_TYPE=pdf`. Every document keeps an
+  archive file, as PDF instead of PDF/A; originals are unchanged.
+- Rehearsed with the Paperless parser in a separate process that stored
+  nothing: the 6 documents recover every distinct word and every decimal
+  value of their text layer; three scanned images keep the content they have
+  today.
+- The reprocess task of 3.4.1 updates content, archive file, checksum,
+  thumbnail and barcodes, and records the previous content in the document
+  history. It does not write owner, rights, tags, correspondent, custom
+  fields, title or created date.
+
+### Starting state of the other requirements, 2026-12-07
+
+- MQ-18: no document, tag, correspondent or document type is without owner.
+- MQ-12 and MQ-13: the group holds exactly the listed rights, and the three
+  existing quotations are visible to it.
+- MQ-15: only the workflow that shares quotations exists; no workflow assigns
+  a default owner.
+- MQ-07: no exam has a correspondent.

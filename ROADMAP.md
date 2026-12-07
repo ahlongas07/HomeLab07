@@ -36,6 +36,7 @@ The README links here instead of maintaining a separate sprint summary.
 | Sprint 019 — Paperless User Isolation | Completed 2026-11-05 | None. |
 | Sprint 020 — Paperless Quote Sync | Completed 2026-11-17 | None. |
 | Sprint 021 — Host and Container Hardening | Completed 2026-12-04 | None. |
+| Sprint 022 — Medical Archive Quality and Paperless Read-Access Hardening | Approved 2026-12-07 — implementation in progress | Deploy the archive format setting, then back up and reprocess the pilot document. |
 | SPIKE-001 — oCIS Architecture Validation | Architecture review complete; PoC required | Run the separately gated PoC only when its prerequisites and approval are met. |
 | SPIKE-002 — Identity Source of Truth and SSO | In progress; redirect recovery validation pending | Complete the documented redirect and local recovery validation. |
 | SPIKE-003 — Observability Depth and NAS Command Center | Track A completed through Sprint 014; remaining tracks proposed | Defer other tracks pending separate scope approval. |

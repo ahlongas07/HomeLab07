@@ -73,8 +73,12 @@ The baseline preserves the documented archive contract and duplicate policy:
 | Setting | Baseline | Reason |
 |---|---|---|
 | `PAPERLESS_ARCHIVE_FILE_GENERATION` | `always` | Every document keeps an original and a searchable archive version. |
+| `PAPERLESS_OCR_OUTPUT_TYPE` | `pdf` | Archive files are PDF, not PDF/A. The PDF/A conversion writes some born-digital PDFs with separated letters (`H D L`), and the searchable content is read from that file. Originals are kept unchanged. |
 | `PAPERLESS_CONSUMER_DELETE_DUPLICATES` | `true` | Duplicate documents are rejected, as in Paperless-ngx 2. |
 | `PAPERLESS_ALLAUTH_TRUSTED_PROXY_COUNT` | `1` | Login rate limiting reads the address added by the reverse proxy. |
+
+Cleaning and deskew of scans are the Paperless-ngx 3 defaults
+(`PAPERLESS_OCR_CLEAN=clean`, `PAPERLESS_OCR_DESKEW=true`) and are not set.
 
 The proxy count must never exceed the `X-Forwarded-For` entries present on
 every request; a higher value fails login with a server error. Raise it to `2`
