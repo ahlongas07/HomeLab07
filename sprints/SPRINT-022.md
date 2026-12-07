@@ -460,3 +460,12 @@ marking this Sprint complete.
   category and laboratory from the rules. `model-init` and `reader-cleanup`
   leave the quotation state unchanged (MQ-17). The three profiles pass, and all
   three fail after an unowned tag and an unlisted custom field are added.
+- Deployed on 2026-12-07: the project owner ran `readers-init` and
+  `paperless-owner-init.sh` with a temporary token and created the allowlist.
+  Checked read-only afterwards: the group holds view on the two quotation tags,
+  the quotation type and the three quotes, and on nothing else, and keeps its
+  member; both workflows match the contract; no object lacks an owner. The
+  quote sync runs image `sprint-022`.
+- The access check with the token of each profile, a new test quotation, a file
+  in the consume folder and a new scanned exam are not done yet on the target
+  host.
