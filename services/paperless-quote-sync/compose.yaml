@@ -2,7 +2,7 @@ services:
   paperless-quote-sync:
     build:
       context: .
-    image: homelab07/paperless-quote-sync:sprint-020
+    image: homelab07/paperless-quote-sync:sprint-022
     container_name: homelab07-paperless-quote-sync
     restart: unless-stopped
     # Secrets are loaded as runtime variables only; never interpolate them here.

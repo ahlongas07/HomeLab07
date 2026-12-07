@@ -379,7 +379,8 @@ marking this Sprint complete.
 
 - MQ-18: no document, tag, correspondent or document type is without owner.
 - MQ-12 and MQ-13: the group holds exactly the listed rights, and the three
-  existing quotations are visible to it.
+  existing quotations are visible to it, but their two tags and their type are
+  not.
 - MQ-15: only the workflow that shares quotations exists; no workflow assigns
   a default owner.
 - MQ-07: no exam has a correspondent.
@@ -441,3 +442,21 @@ marking this Sprint complete.
   carries the reception date instead of the sample date and belongs to
   `<wrong-date-documents>` (MQ-06).
 - The analyte-group tags of MQ-08 wait for the private list.
+
+### Quotation readers, default owner and access check (MQ-12 to MQ-21) — in progress
+
+- Implemented: `quote-sync readers-init` (MQ-12 to MQ-14),
+  `operation/paperless-owner-init.sh` (MQ-15 and MQ-18), and in
+  `paperless-access-check.sh` the `cotizaciones-lectores` profile (MQ-16), the
+  unowned failure for every profile (MQ-19) and the custom field allowlist
+  (MQ-21).
+- MQ-18: no object lacks an owner, so no assignment command was built. The
+  owner script lists unowned objects and fails if there are any.
+- The project owner is `<platform-owner>`, decided on 2026-12-07.
+- Rehearsed on 2026-12-07 on a disposable Paperless-ngx 3.4.1 with its own
+  network, database and users. A second run of each command changes nothing. A
+  quote uploaded by `juanchoai` keeps that owner and is visible to the group; a
+  file dropped in the consume folder belongs to the default owner and gets its
+  category and laboratory from the rules. `model-init` and `reader-cleanup`
+  leave the quotation state unchanged (MQ-17). The three profiles pass, and all
+  three fail after an unowned tag and an unlisted custom field are added.

@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 
-# Read-only isolation checks for a Paperless-ngx API token (Sprints 019 and 020).
+# Read-only isolation checks for a Paperless-ngx API token (Sprints 019, 020 and 022).
 #
-# Usage: ./operation/paperless-access-check.sh juanchoai|medical-reader
+# Usage: ./operation/paperless-access-check.sh juanchoai|medical-reader|cotizaciones-lectores
+#
+# Custom field names are visible to every user with the model permission, so
+# any name outside the private allowlist fails. The allowlist is
+# HomeLab07.private/env/paperless-custom-fields.allow, one name per line.
 #
 # The token is read from stdin (hidden prompt on a terminal), never from an
 # argument, and is sent only to Paperless-ngx inside its own container. Only
@@ -13,9 +17,18 @@ source "${BASH_SOURCE%/*}/lib.sh"
 readonly CONTAINER="homelab07-paperless-ngx"
 readonly profile="${1:-}"
 
-[[ "${profile}" == "juanchoai" || "${profile}" == "medical-reader" ]] || {
-    echo "Usage: $0 juanchoai|medical-reader" >&2
-    exit 2
+case "${profile}" in
+    juanchoai | medical-reader | cotizaciones-lectores) ;;
+    *)
+        echo "Usage: $0 juanchoai|medical-reader|cotizaciones-lectores" >&2
+        exit 2
+        ;;
+esac
+
+readonly ALLOWLIST="${PRIVATE_ROOT}/env/paperless-custom-fields.allow"
+[[ -r "${ALLOWLIST}" ]] || {
+    echo "Missing custom field allowlist: ${ALLOWLIST}" >&2
+    exit 1
 }
 
 print_header "Paperless Access Check (${profile})"
@@ -29,9 +42,11 @@ fi
 [[ -n "${token}" ]] || { echo "An API token is required on stdin."; exit 1; }
 
 CHECK="$(cat <<'PY'
-import json, sys, urllib.error, urllib.request
+import json, sys, unicodedata, urllib.error, urllib.request
 
 profile, token = sys.argv[1], sys.stdin.readline().strip()
+nfc = lambda name: unicodedata.normalize("NFC", name).strip()
+allowed = {nfc(line) for line in sys.argv[2].splitlines() if line.strip() and not line.startswith("#")}
 BASE = "http://localhost:8000"
 HEADERS = {"Authorization": f"Token {token}", "Accept": "application/json; version=10"}
 results = []
@@ -95,6 +110,23 @@ if profile == "juanchoai":
     for path in ("/api/tasks/", "/api/correspondents/"):
         status, _ = get(path)
         check("ISO-04", f"{path} refused", status == 403, f"HTTP {status}")
+elif profile == "cotizaciones-lectores":
+    documents, tags, types = items("/api/documents/"), items("/api/tags/"), items("/api/document_types/")
+    final = {t["id"] for t in tags or [] if t.get("name") == "cotizacion-final"}
+    quote = {t["id"] for t in types or [] if nfc(t.get("name", "")) == "Cotización"}
+    foreign = None if documents is None else sum(
+        1 for d in documents if not final & set(d.get("tags") or []) or d.get("document_type") not in quote)
+    check("MQ-16", "every visible document is a quotation", bool(documents) and foreign == 0,
+          "refused" if documents is None else f"{len(documents)} visible, {foreign} not a quotation")
+    value = count("/api/documents/", tags__name__iexact="medico")
+    check("MQ-16", "documents tagged 'medico'", value == 0, value)
+    for path, objects, names in (("/api/tags/", tags, {"juanchoai", "cotizacion-final"}),
+                                 ("/api/document_types/", types, {"Cotización"})):
+        seen = {nfc(o.get("name", "")) for o in objects or []}
+        check("MQ-16", f"{path} only the quotation objects", objects is not None and seen == names,
+              "refused" if objects is None else f"{len(objects)} visible, {len(seen - names)} unexpected, {len(names - seen)} missing")
+    status, data = get("/api/correspondents/")
+    check("MQ-16", "/api/correspondents/ none visible", status == 403 or (status == 200 and data.get("count") == 0), f"HTTP {status}")
 else:
     tags = items("/api/tags/")
     medical = [t for t in tags or [] if t.get("name") == "medico"]
@@ -107,11 +139,20 @@ else:
             1 for o in objects if o.get("owner") not in (owner, None))
         check("ISO-06", f"{path} only the exam owner", owner is not None and foreign == 0,
               "refused" if objects is None else f"{len(objects)} visible, {foreign} of another owner")
-        unowned = sum(1 for o in objects or [] if o.get("owner") is None)
-        if unowned:
-            print(f"WARN {path}: {unowned} without owner, visible to every user with the model permission")
     value = count("/api/documents/")
     check("ISO-06", "exams still visible", isinstance(value, int) and value > 0, value)
+
+# An object without owner is visible to every user with the model permission.
+for path in ("/api/documents/", "/api/tags/", "/api/correspondents/", "/api/document_types/"):
+    objects = items(path)
+    if objects is not None:
+        unowned = sum(1 for o in objects if o.get("owner") is None)
+        check("MQ-19", f"{path} nothing without owner", unowned == 0, unowned)
+
+fields = items("/api/custom_fields/")
+unknown = None if fields is None else sum(1 for f in fields if nfc(f.get("name", "")) not in allowed)
+check("MQ-21", "custom field names in the allowlist", fields is not None and unknown == 0,
+      "refused" if fields is None else f"{len(fields)} visible, {unknown} not allowed")
 
 print(f"{sum(results)}/{len(results)} checks passed")
 sys.exit(0 if all(results) else 1)
@@ -120,7 +161,7 @@ PY
 readonly CHECK
 
 status=0
-printf '%s\n' "${token}" | docker exec -i "${CONTAINER}" python3 -c "${CHECK}" "${profile}" || status=$?
+printf '%s\n' "${token}" | docker exec -i "${CONTAINER}" python3 -c "${CHECK}" "${profile}" "$(<"${ALLOWLIST}")" || status=$?
 unset token
 
 if [[ "${status}" -ne 0 ]]; then

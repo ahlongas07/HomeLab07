@@ -7,6 +7,8 @@ Commands:
                        no Paperless access, nothing uploaded
   check-model          verify that the document type, tags and custom field exist
                        and that the type and tags belong to the sync user; creates nothing
+  readers-init         reconcile the view-only access of the quotation readers group
+                       (Sprint 022; requires an administrator token on stdin)
   next-delay           print seconds until the next scheduled run
   wait-ready           wait until Paperless answers HTTP (used once at start-up)
   wait-change SECONDS  wait up to SECONDS for a stable change in the quotes folder
@@ -21,6 +23,7 @@ Only the Python standard library is used.
 
 import datetime as dt
 import fcntl
+import getpass
 import hashlib
 import http.client
 import json
@@ -43,6 +46,22 @@ DOCUMENT_TYPE = "Cotización"
 TAG_JUANCHOAI = "juanchoai"
 TAG_FINAL = "cotizacion-final"
 FIELD_WORK_ITEM = "Work Item"
+
+# Quotation readers (Sprint 022): people who may only read the archived quotes.
+SYNC_USERNAME = "juanchoai"
+READERS_GROUP = "cotizaciones-lectores"
+READERS_WORKFLOW = "Cotizaciones: lectura para cotizaciones-lectores"
+READERS_PERMISSIONS = [
+    "view_document",
+    "view_tag",
+    "view_documenttype",
+    "view_customfield",
+    "view_uisettings",
+    "change_uisettings",
+]
+TRIGGER_DOCUMENT_ADDED = 2
+TRIGGER_DOCUMENT_UPDATED = 3
+ACTION_ASSIGNMENT = 1
 
 QUOTES_DIR = "/quotes"
 METRICS_DIR = "/metrics"
@@ -735,6 +754,108 @@ def command_check_model():
     return EXIT_OK
 
 
+def set_values(item):
+    """Fields of a workflow trigger or action that hold a value, without ids."""
+    return {key: value for key, value in item.items()
+            if key != "id" and value not in (None, "", [], {}, False)}
+
+
+def readers_workflow_ok(workflow, group_id, final_tag, type_id):
+    """True only for a workflow that shares quotes with the group and does nothing else."""
+    neutral = ("is_insensitive", "matching_algorithm", "filter_has_document_type",
+               "schedule_recurring_interval_days", "schedule_date_field")
+    triggers, actions = workflow.get("triggers") or [], workflow.get("actions") or []
+    for trigger in triggers:
+        values = set_values(trigger)
+        if values.get("filter_has_document_type", type_id) != type_id:
+            return False
+        if {k: v for k, v in values.items() if k not in (*neutral, "type")} != {"filter_has_tags": [final_tag]}:
+            return False
+    return (bool(workflow.get("enabled"))
+            and sorted(t.get("type") for t in triggers) == [TRIGGER_DOCUMENT_ADDED, TRIGGER_DOCUMENT_UPDATED]
+            and [set_values(a) for a in actions] == [{"type": ACTION_ASSIGNMENT, "assign_view_groups": [group_id]}])
+
+
+def command_readers_init():
+    """Reconcile the quotation readers: rights, shared objects and workflow (MQ-12 to MQ-14)."""
+    os.environ.pop("PAPERLESS_QUOTE_TOKEN", None)
+    prompt = "Temporary Paperless administrator token: "
+    token = getpass.getpass(prompt) if sys.stdin.isatty() else sys.stdin.readline().strip()
+    if not token:
+        raise SystemExit("An administrator token is required on stdin")
+    api = Paperless(paperless_url(), token)
+    api.check_version()
+
+    # Everything is resolved and verified before the first write.
+    owner = next((u["id"] for u in api.all_results("/api/users/") if u.get("username") == SYNC_USERNAME), None)
+    if owner is None:
+        raise SystemExit(f"Paperless user {SYNC_USERNAME!r} does not exist")
+
+    def owned(path, name):
+        item = api.find_by_name(path, name, accept=lambda i: i.get("owner") == owner)
+        if not item:
+            raise SystemExit(f"Missing Paperless object {name!r} owned by {SYNC_USERNAME}")
+        return item["id"]
+
+    type_id = owned("/api/document_types/", DOCUMENT_TYPE)
+    juanchoai_tag, final_tag = owned("/api/tags/", TAG_JUANCHOAI), owned("/api/tags/", TAG_FINAL)
+    group = api.find_by_name("/api/groups/", READERS_GROUP)
+    workflow = api.find_by_name("/api/workflows/", READERS_WORKFLOW)
+    if workflow and not (group and readers_workflow_ok(workflow, group["id"], final_tag, type_id)):
+        raise SystemExit(f"Workflow {READERS_WORKFLOW!r} differs from the Sprint 022 contract; "
+                         "delete it in Paperless and run readers-init again")
+
+    if group:
+        # Members are kept: the group API has no member field.
+        api.request("PATCH", f"/api/groups/{group['id']}/", body={"permissions": READERS_PERMISSIONS})
+        log(f"reconciled group {READERS_GROUP} rights")
+    else:
+        group = api.request("POST", "/api/groups/", body={"name": READERS_GROUP, "permissions": READERS_PERMISSIONS})
+        log(f"created group {READERS_GROUP}; add its members in Paperless")
+    group_id = group["id"]
+
+    def quote(item):
+        return (item.get("owner") == owner and item.get("document_type") == type_id
+                and final_tag in (item.get("tags") or []))
+
+    scope = {
+        "tags": lambda item: item["id"] in (juanchoai_tag, final_tag),
+        "document_types": lambda item: item["id"] == type_id,
+        "correspondents": lambda item: False,
+        "storage_paths": lambda item: False,
+        "documents": quote,
+    }
+    for collection, in_scope in scope.items():
+        changed = 0
+        for item in api.all_results(f"/api/{collection}/", full_perms="true"):
+            current = item.get("permissions") or {}
+            groups = {action: set((current.get(action) or {}).get("groups") or []) for action in ("view", "change")}
+            wanted = {"view": groups["view"] | {group_id} if in_scope(item) else groups["view"] - {group_id},
+                      "change": groups["change"] - {group_id}}
+            if wanted == groups:
+                continue
+            # Only this group is added or removed; users, other groups and the owner are kept.
+            api.request("PATCH", f"/api/{collection}/{item['id']}/", body={"set_permissions": {
+                action: {"users": (current.get(action) or {}).get("users") or [], "groups": sorted(wanted[action])}
+                for action in ("view", "change")}})
+            changed += 1
+        log(f"reconciled view on {collection}: {changed} changed")
+
+    if workflow:
+        log(f"verified workflow {READERS_WORKFLOW}")
+    else:
+        api.request("POST", "/api/workflows/", body={
+            "name": READERS_WORKFLOW, "order": 10, "enabled": True,
+            "triggers": [{"type": kind, "sources": [], "filter_has_tags": [final_tag],
+                          "filter_has_document_type": type_id}
+                         for kind in (TRIGGER_DOCUMENT_ADDED, TRIGGER_DOCUMENT_UPDATED)],
+            "actions": [{"type": ACTION_ASSIGNMENT, "assign_view_groups": [group_id]}],
+        })
+        log(f"created workflow {READERS_WORKFLOW}")
+    log("Quotation readers ready. Revoke the temporary administrator token now.")
+    return EXIT_OK
+
+
 def command_preview():
     """Show how each file validates and the metadata a sync would send. Nothing is uploaded."""
     acknowledged = read_acknowledged()
@@ -813,6 +934,7 @@ def main(arguments):
         "sync": command_sync,
         "preview": command_preview,
         "check-model": command_check_model,
+        "readers-init": command_readers_init,
         "next-delay": command_next_delay,
         "wait-ready": command_wait_ready,
         "wait-change": command_wait_change,

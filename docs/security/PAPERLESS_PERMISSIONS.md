@@ -38,7 +38,11 @@ document and are visible only to users who can view that document.
 
 Consequences:
 
-- Never put personal or customer data in a custom field name.
+- Never put personal, health or customer data in a custom field name (Sprint
+  022, MQ-20).
+- `paperless-access-check.sh` fails when a visible name is not in the private
+  allowlist `HomeLab07.private/env/paperless-custom-fields.allow` (one name per
+  line). Creating a field therefore requires a deliberate change there.
 - Custom fields are not listed by the `model-init` unowned-object warning:
   having no owner is their normal state.
 
@@ -48,10 +52,22 @@ A document, tag, correspondent or document type without owner is visible to
 every user that holds the global view permission for that model, including
 `juanchoai`. `model-init` lists such objects at the end of each run (see
 [Paperless Medical Sync](../../services/paperless-medical-sync/README.md#read-only-users));
-assign them an owner in Paperless.
+assign them an owner in Paperless. `paperless-access-check.sh` fails if its
+user sees one.
+
+Documents from the consume folder or a mail rule have no uploader. The
+workflow `Propietario por defecto` gives them to one user. Create or verify it,
+and list objects without owner, with a temporary superuser token:
+
+```bash
+./operation/paperless-owner-init.sh <paperless-username>
+```
+
+Documents uploaded through the API or the web keep their uploader.
 
 ## Related
 
 - [JuanchoAI Access](JUANCHOAI_ACCESS.md)
 - [Medical Agent Access](MEDICAL_AGENT_ACCESS.md)
 - [Sprint 019](../../sprints/SPRINT-019.md)
+- [Sprint 022](../../sprints/SPRINT-022.md)

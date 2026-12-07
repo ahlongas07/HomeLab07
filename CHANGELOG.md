@@ -57,6 +57,11 @@
 
 ### Added
 
+- Reconcile the view-only access of the `cotizaciones-lectores` group with
+  `quote-sync readers-init`, give documents without an uploader a default owner
+  with `operation/paperless-owner-init.sh`, and extend
+  `paperless-access-check.sh` with that group's profile, a failure for objects
+  without owner and a private allowlist of custom field names (Sprint 022).
 - Manage the match rules of medical tags and laboratories from private
   configuration (`SYNC_TAG_RULES`, `SYNC_CORRESPONDENT_RULES`), add the `Resumen`
   document type and add `retag-preview` and `retag`, which add missing

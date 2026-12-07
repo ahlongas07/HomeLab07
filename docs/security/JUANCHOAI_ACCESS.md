@@ -77,14 +77,21 @@ PASS ISO-03 /api/tags/ only its own: 2 visible, 0 not its own
 PASS ISO-03 /api/document_types/ only its own: 1 visible, 0 not its own
 PASS ISO-04 /api/tasks/ refused: HTTP 403
 PASS ISO-04 /api/correspondents/ refused: HTTP 403
-7/7 checks passed
+PASS MQ-19 /api/documents/ nothing without owner: 0
+PASS MQ-19 /api/tags/ nothing without owner: 0
+PASS MQ-19 /api/document_types/ nothing without owner: 0
+PASS MQ-21 custom field names in the allowlist: 3 visible, 0 not allowed
+11/11 checks passed
 ```
 
 `<n>` grows as quotes are archived; every visible document must be owned by
 `juanchoai`, and the `medico` tag and `examen` searches must stay `0`.
 Confirm the medical side with
 `./operation/paperless-access-check.sh medical-reader` and the medical agent
-token: `4/4 checks passed` (ISO-06). Repeat both after every `model-init` run,
+token: `9/9 checks passed`, and the quotation readers with the
+`cotizaciones-lectores` profile and a member's token: `9/9 checks passed`.
+Every profile needs the custom field allowlist described in
+[Paperless Permission Findings](PAPERLESS_PERMISSIONS.md#custom-fields-have-no-owner). Repeat both after every `model-init` run,
 every Paperless-ngx upgrade and the first quote upload.
 
 ## Quote folder and token consumers

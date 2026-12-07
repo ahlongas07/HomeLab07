@@ -154,6 +154,33 @@ private environment files (see [JuanchoAI Access](../../docs/security/JUANCHOAI_
    provisioned rules at start); the watcher alert treats absent metrics as a
    down container.
 
+<a id="quotation-readers"></a>
+### Quotation readers
+
+The Paperless group `cotizaciones-lectores` holds the people who may only read
+the archived quotes. `readers-init` reconciles it with a temporary superuser
+token, read from the terminal and never stored; delete the token afterwards:
+
+```bash
+./operation/compose.sh paperless-quote-sync run --rm \
+  paperless-quote-sync quote-sync readers-init
+```
+
+On every run it:
+
+- sets the group to exactly `view_document`, `view_tag`, `view_documenttype`,
+  `view_customfield`, `view_uisettings` and `change_uisettings`, and keeps its
+  members, which are managed in Paperless;
+- grants the group view on the tags `juanchoai` and `cotizacion-final`, on the
+  type `Cotización` and on every quote, and removes it from any other object.
+  Owners, users and other groups are kept;
+- creates the workflow that shares new quotes when they are added or updated,
+  or verifies it. On drift it stops before any change: delete the workflow in
+  Paperless and run the command again.
+
+A second run changes nothing. The medical `model-init` never touches these
+objects.
+
 ### Processing each file
 
 1. Name and year folder are validated against the contract; otherwise
@@ -226,7 +253,8 @@ without doing anything.
 - Target-host acceptance criteria QS-01 to QS-17 of
   [Sprint 020](../../sprints/SPRINT-020.md).
 - `./operation/paperless-access-check.sh juanchoai` passes after the first
-  upload.
+  upload, and `./operation/paperless-access-check.sh cotizaciones-lectores`
+  passes with the token of a group member.
 
 ## Observability
 
@@ -314,3 +342,4 @@ The full order is in the
 
 - Sprint 020 — Paperless Quote Sync
 - Sprint 019 — Paperless User Isolation
+- Sprint 022 — Medical Archive Quality and Paperless Read-Access Hardening
