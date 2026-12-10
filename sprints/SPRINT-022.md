@@ -502,6 +502,23 @@ marking this Sprint complete.
   the quotation type and the three quotes, and on nothing else, and keeps its
   member; both workflows match the contract; no object lacks an owner. The
   quote sync runs image `sprint-022`.
-- The access check with the token of each profile, a new test quotation, a file
-  in the consume folder and a new scanned exam are not done yet on the target
-  host.
+- Manual check by the project owner on 2026-12-10, signed in as the member of
+  `cotizaciones-lectores`: only quotation documents are visible.
+- Step 10, 2026-12-10: the project owner ran `paperless-access-check.sh`
+  with the token of each profile. `juanchoai` passed 11/11 (3 documents, 2
+  tags and 1 type, all its own), `medical-reader` 9/9 (89 exams, 13 tags and
+  1 correspondent of the exam owner) and `cotizaciones-lectores` 9/9 (3
+  quotations, the 2 quotation tags and the quotation type, correspondents
+  refused). No profile sees an object without owner or a custom field outside
+  the allowlist.
+- Step 9, 2026-12-10: a test PDF without real data, which matches no tag or
+  correspondent rule, was dropped in the consume folder. Paperless consumed
+  it, applied the default owner workflow and no other, and the project owner
+  confirmed `<platform-owner>` as its owner.
+- Step 8, 2026-12-10: JuanchoAI wrote a test quotation through its normal
+  flow. `paperless-quote-sync` archived it in one run without errors,
+  Paperless applied the quotation readers workflow, `juanchoai` confirmed it
+  can read and write its files, and the project owner confirmed that the
+  `cotizaciones-lectores` member sees the new quotation.
+- Every target-host validation step is done except the analyte tags of
+  MQ-08 in step 5. The new scanned exam is step 6, recorded above.
