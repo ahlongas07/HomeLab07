@@ -414,6 +414,10 @@ marking this Sprint complete.
   `sync-medico` cannot change exams, so the owner corrects the date or accepts
   the id in `SYNC_DATE_ACCEPTED`. On the live archive, read-only on
   2026-12-10, it flags one exam whose date the owner had already accepted.
+- Deployed on 2026-12-10: the project owner accepted that exam in
+  `SYNC_DATE_ACCEPTED`; the rebuilt sync recognized all 89 exams, uploaded
+  none and published `date_review 0`, which Prometheus reads. Grafana
+  provisioned the new alert rule without error.
 
 ### Correspondents, tags and document type (MQ-07 to MQ-11) — in progress
 

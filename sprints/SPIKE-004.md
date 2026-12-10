@@ -7,236 +7,299 @@
 **Phase:** Phase 3 — Local Services And Platform Operations
 
 **Created:** 2026-12-03 (revised 2026-12-04: medical scope only; team review
-answered; built-in engine set aside)
+answered; built-in engine set aside. Revised 2026-12-09: candidate changed to
+paperless-gpt; paperless-ai set aside. Revised 2026-12-10: LAN-only access
+without the reverse proxy)
 
 **Depends On:** Sprint 015 (medical records), Sprint 019 (user isolation),
-Sprint 021 (container baseline), [SPRINT-022](SPRINT-022.md) MQ-01 to MQ-04.
+Sprint 021 (container baseline), [SPRINT-022](SPRINT-022.md) (applied).
 
 ---
 
 ## Owner decisions recorded for this document
 
 - **Brand names.** Under AGENTS.md, the owner approves naming Claude,
-  Anthropic and paperless-ai in this document, because the investigation is
-  about them. Approved by the owner on 2026-12-04.
+  Anthropic, paperless-ai and paperless-gpt in this document, because the
+  investigation is about them. Claude, Anthropic and paperless-ai approved on
+  2026-12-04; paperless-gpt approved on 2026-12-09.
 - **Accepted provider.** `specs/medical-records.md` accepts that medical data
   reaches the medical agent's model provider, without naming it. For this
   Spike, Anthropic is the only provider that may receive medical content. No
-  other provider receives medical text, metadata or embeddings input. If the
-  Spike leads to an adopted capability, `specs/medical-records.md` is updated to
+  other provider receives medical text, page images or metadata. If the Spike
+  leads to an adopted capability, `specs/medical-records.md` is updated to
   name the accepted provider. Decided by the owner on 2026-12-04.
-
-Both decisions were recorded on 2026-12-04.
+- **Candidate.** The owner proposes adopting paperless-gpt. This Spike
+  validates it on the target host before a Sprint adopts it. Decided by the
+  owner on 2026-12-09.
+- **Access.** paperless-gpt is reachable only from the LAN and talks only to
+  Paperless-ngx. Caddy does not reach it. Its port is bound to the NAS LAN
+  address, and it joins a dedicated network shared only with Paperless-ngx.
+  Decided by the owner on 2026-12-10.
 
 ## Placeholders
 
 | Placeholder | Meaning |
 |---|---|
-| `<analyte-1>` … `<analyte-5>` | The five analytes measured in question 6 |
-| `<analyte-question-1>` … `<analyte-question-3>` | The real questions used in question 7 |
-| `<medical-reader-account>` | The view-only account used by the medical agent |
-| `<service-account>` | The Paperless account created for paperless-ai |
+| `<analyte-1>` … `<analyte-5>` | The five analytes measured in question 7 |
 | `<value-field-1>` … `<value-field-5>` | Generic custom field names for extracted values (SPRINT-022 MQ-20) |
+| `<service-account>` | The Paperless account created for paperless-gpt |
+| `<lab-workflow>`, `<imaging-workflow>`, `<summary-workflow>` | The paperless-gpt workflows, one per exam kind, and their trigger tags |
+| `<gpt-network>` | The dedicated Docker network shared only by paperless-gpt and Paperless-ngx |
+| `<gpt-port>` | The host port of the paperless-gpt UI, bound to the NAS LAN address |
 
-Real values live in private evidence.
+Real values, prompts and the analyte-to-field mapping live in private
+configuration and private evidence.
 
 ## Objective
 
-Decide whether AI assistance should be added to the **medical archive**, under
-which constraints, with Claude as the language model.
+Decide whether paperless-gpt should be adopted for the **medical archive**,
+with Claude as the language model, and under which constraints.
 
-Candidate uses, in order of value:
+Uses in scope, in order of value:
 
-1. **Metadata suggestions**, reviewed by the owner: descriptive titles, sample
-   dates, laboratory (correspondent) and analyte tags.
+1. **Descriptive titles**, suggested by paperless-gpt and reviewed by the
+   owner.
 2. **Analyte values in custom fields**, proposed by the AI and verified by the
    owner.
-3. **Questions over the archive** with cited sources.
 
-The Spike approves nothing. Out of scope:
+Correspondents and analyte tags are not suggested by paperless-gpt. They are
+assigned by the SPRINT-022 match rules (MQ-07 to MQ-10), which are
+deterministic, reviewed and free to run, so there is one source and one set
+of tags. The Spike only measures, in preview, whether paperless-gpt would
+find tags the rules miss (question 6).
 
-- quotations;
-- automatic application of AI results;
-- remote OCR;
-- any metadata change the owner has not accepted during the pilot.
+Out of scope:
 
-## Alternatives
+- **Questions over the archive.** paperless-gpt has no index or chat. The
+  medical agent already answers questions from full documents through its
+  view-only account.
+- Quotations.
+- OCR by the language model, or any change to document content or to the PDF.
+  SPRINT-022 fixed OCR locally.
+- Created dates. SPRINT-022 made them deterministic; paperless-gpt never
+  changes them.
+- Automatic application of AI results, and any change the owner has not
+  accepted.
 
-### Set aside before the pilot: the Paperless built-in AI engine
+The Spike approves nothing. Its deliverable is a go/no-go and, on go, the
+scope of the adoption Sprint.
 
-Paperless supports OpenAI and Ollama backends. Claude could only be reached
-through Anthropic's OpenAI SDK compatibility layer. Anthropic's documentation
-(read on 2026-12-04) describes that layer as intended mainly to test and
-compare models, not as a production solution for most uses, and recommends
-the native API. Through that layer:
+## Alternatives set aside
 
-- adaptive thinking is rejected and `reasoning_effort` is ignored, while the
-  current Haiku and Sonnet models think adaptively by default, so effort and
-  cost cannot be controlled;
-- prompt caching is not supported;
-- PDF input is not supported;
-- zero data retention eligibility is not documented.
+- **Paperless built-in AI engine** (2026-12-04). Claude could only be reached
+  through Anthropic's OpenAI SDK compatibility layer, which Anthropic
+  describes as intended mainly for testing and comparing models. Through it,
+  effort cannot be controlled and prompt caching and PDF input are not
+  supported.
+- **paperless-ai** (2026-12-09). It builds a local index of medical text whose
+  permissions must be proven, writes metadata and OCR text automatically by
+  default, and its main extra feature, chat over the archive, duplicates the
+  medical agent.
 
-The built-in engine is therefore not piloted. The findings record this
-reason. It is reconsidered only if Paperless adds a native Anthropic backend.
+## Why paperless-gpt, and why this is still a Spike
 
-### Piloted: `paperless-ai`
+In favour, from its documentation (v0.31.0, read on 2026-12-09):
 
-A separate container with native Claude support, local embeddings, custom-field
-extraction, manual review, local OCR and its own MCP server.
+- native Anthropic provider (`LLM_PROVIDER=anthropic`);
+- no index and no stored copy of document text beyond its undo history;
+- manual review is the default mode (`paperless-gpt` tag); automatic mode
+  needs a separate tag;
+- workflows with their own prompts, trigger tag, approval requirement and a
+  list of custom fields to fill, so labs, imaging and summaries get separate
+  prompts;
+- runs as a non-root user by default; MIT licence.
 
-The Spike decides between **paperless-ai with constraints** and **neither**.
+To be proven, because the documentation does not settle it:
 
-## Why this is a Spike
-
-- **paperless-ai is a whole application.** It brings its own users,
-  permissions, index, OCR, mail intake and MCP server. It needs a Paperless
-  account with **change** rights. By default it writes metadata automatically
-  and writes OCR text back into Paperless. Its author describes it as a hobby
-  project, largely written with AI tools, released almost daily.
-- **It builds an index of medical text.** Whether that index, or the prompts
-  sent to Claude, can reveal anything to someone who cannot see it in
-  Paperless must be proven, not assumed.
-- **Analyte values are clinical data.** A wrong value in a structured field
-  looks more trustworthy than the PDF. The verification method matters as much
-  as the extraction.
-
-## Current baseline
-
-- Paperless-ngx 3.4.1 on a CPU-only NAS with 7.6 GB of RAM, running non-root
-  with a 2 GB memory limit since Sprint 021. SPRINT-022 fixes OCR fidelity,
-  dates, correspondents, analyte tags and the `Resumen` type.
-- The medical agent already reads the exams through
-  `<medical-reader-account>`, a view-only account.
-- `juanchoai` and `cotizaciones-lectores` must never see medical objects
-  (Sprint 019, SPRINT-022 MQ-16).
+- **Its web UI and API have no authentication.** Anyone who reaches its port
+  can trigger changes with a token that has change rights.
+- **The prompts include the list of available tags and correspondents.** That
+  list is whatever `<service-account>` can see.
+- No Anthropic effort or thinking setting is documented, and its example
+  model is older than the current Claude models.
+- The rights the Paperless token needs are not documented.
+- Defaults that write: `AUTO_GENERATE_*` are `true`,
+  `PRESERVE_EXISTING_METADATA` is `false`, a custom-field mode replaces all
+  existing fields, and OCR text is written back in some modes.
+- One maintainer and frequent releases.
 
 ## Questions to answer
 
-1. **Setup and isolation.**
-   - Can `<service-account>` hold **change** rights only on medical documents,
-     with no access to quotation objects?
-   - Does it process nothing else? Does `EXCLUDE_TAGS=cotizacion-final` hold
-     even when a webhook sends a quotation?
-2. **Write safety.**
-   - With `DISABLE_AUTOMATIC_PROCESSING` and manual review, is every write held
-     until the owner accepts it?
-   - With `OCR_WRITE_BACK` off, does the content in Paperless stay untouched?
-     This is required by SPRINT-022 MQ-01 and MQ-03.
-   - Is every change recorded in the Paperless history, and can it be undone?
-3. **Permissions of the index and questions** (blocking).
-   - Who can query it? Does it apply Paperless permissions, or its own?
-   - Can access be limited to the owner through Keycloak SSO or the internal
-     network only?
-   - Does any prompt include names of tags, correspondents or types outside
-     the medical scope?
-4. **Data stored and sent.**
-   - What leaves the NAS per request? Record a sanitized example.
-   - Does paperless-ai call the native Messages API? Confirm it does not use
-     the OpenAI compatibility layer.
-   - What medical text stays in its index, where, and how is it protected? Its
-     data volume is outside the platform backup during the pilot and is
-     deleted at the end.
-5. **Quality of metadata.** On 10 lab reports, 3 imaging reports and 2
-   summaries, after SPRINT-022's OCR fix, compare the proposed title, date,
-   correspondent and tags with the correct ones. How many would the owner
-   accept unchanged?
-6. **Analyte values.**
-   - On the same 10 lab reports, compare the extracted `<analyte-1>` to
+1. **Isolation of `<service-account>`.**
+   - Can it hold view and change only on the exam owner's medical documents,
+     and view only on medical tags, correspondents, document types and the
+     allowed custom fields?
+   - Run `paperless-access-check.sh` with a new profile for it: it must see
+     only medical objects, no quotation object and nothing without owner.
+   - `model-init` replaces the rights of the medical tags, correspondents and
+     document types, so it would remove those of `<service-account>`. It is
+     not run during the pilot. Record which objects need a right for the
+     service account, so the adoption Sprint can add it to `model-init`.
+   - Record the exact rights it needs. If it needs anything global beyond
+     that, it is a finding.
+2. **What the prompts contain.**
+   - Capture one sanitized request per prompt type (title, tags,
+     correspondent, custom fields). Confirm the tag and correspondent lists
+     hold only medical names. Record whether `CORRESPONDENT_PROMPT_LIMIT`
+     is needed.
+   - Confirm which document text is sent and how it is cut by `TOKEN_LIMIT`.
+3. **Write safety.**
+   - With every workflow set to require approval and the automatic tags never
+     applied, does anything reach Paperless before the owner accepts it?
+   - Confirm that content, the original PDF, the archive file and the created
+     date are untouched after accepting a suggestion. Compare checksums and
+     content before and after.
+   - Confirm that the custom-field mode used never removes fields.
+   - Is every accepted change recorded in the Paperless history under
+     `<service-account>`? What can the paperless-gpt undo history revert?
+4. **Access to its UI and API.**
+   - Confirm that `<gpt-port>` answers from a LAN device and from no other
+     host address, and that it cannot be reached from the Internet (the
+     router forwards only 80 and 443).
+   - Confirm that `<gpt-network>` holds only paperless-gpt and Paperless-ngx,
+     and that no other container reaches paperless-gpt: not by name, not on
+     the Docker networks it shares with them, and not through the published
+     port, which the host firewall policy against container-to-host traffic
+     must block.
+   - Confirm that paperless-gpt reaches Paperless-ngx and the Anthropic API,
+     and nothing else on the platform.
+5. **Claude models.** This is the first step of the pilot: one test call
+   with each model on a single document, before any other question.
+   - Does it work with `claude-haiku-5-5` and `claude-sonnet-5-5`? Both
+     reject non-default `temperature`, `top_p` and `top_k`, and think by
+     default. Record any request the API rejects, and whether paperless-gpt
+     sends sampling parameters it cannot turn off. If it does, the pilot
+     stops there and that is a finding.
+   - Thinking tokens count against `max_tokens`. Confirm the limit leaves
+     room for thinking and the answer; record any response cut by
+     `max_tokens`.
+   - Can effort be set? If not, cost is measured at the default effort
+     (`medium` for Haiku 5.5, `high` for Sonnet 5.5), and that is a finding.
+   - Confirm it calls the native Messages API.
+6. **Quality of titles, and tags in preview.**
+   - On 10 lab reports, 3 imaging reports and 2 summaries, compare the
+     proposed title with the correct one. How many would the owner accept
+     unchanged?
+   - On the same documents, run tag suggestions with the workflow preview,
+     which writes nothing, restricted to the existing analyte tags. Count the
+     tags the rules missed and the wrong ones. This informs whether the rules
+     should be extended; paperless-gpt never applies tags.
+7. **Analyte values.**
+   - With `<lab-workflow>` filling `<value-field-1>` to `<value-field-5>`, on
+     the same 10 lab reports, compare the extracted `<analyte-1>` to
      `<analyte-5>` values, with units, against the PDF.
-   - Count wrong values, wrong units and missing values.
-   - Propose a verification method, for example a `Valores verificados` field
-     set only by the owner.
-   - If paperless-ai needs custom fields to hold the values, they use the
-     generic names `<value-field-1>` to `<value-field-5>`, mapped to the
-     analytes in private evidence, so they respect SPRINT-022 MQ-20. They are
-     added to the MQ-21 allowlist for the pilot only.
-7. **Questions over the archive.** Only if question 3 passes. For
-   `<analyte-question-1>` to `<analyte-question-3>`, check that each answer
-   cites the right documents and contains no invented values.
-8. **Embeddings and NAS load.**
-   - Which embedding model does paperless-ai use, and does it run fully on
-     the NAS? Any configuration that sends text to an external embeddings
-     service (OpenAI, Voyage AI or another) is not allowed. Anthropic offers
-     no embedding model.
-   - Peak RAM and CPU while indexing the medical archive and during OCR,
-     within the fixed memory limit below.
-   - Free host memory before and during the pilot, with Paperless and the
-     other services running.
-9. **Cost and latency.**
-   - Models: `claude-haiku-5-5` and `claude-sonnet-5-5`. Both think by
-     default and thinking tokens are billed. Measure each at its default
-     effort (`medium` for Haiku 5.5, `high` for Sonnet 5.5) and at `low`.
-     Record whether paperless-ai lets the effort be set; if it does not, only
-     the default is measured and that is a finding.
-   - Read usage from the dedicated workspace through the Usage and Cost
-     Analytics API, or the Console's per-workspace usage view, not the legacy
-     usage report. The Admin API key used for this stays with the owner and
-     never reaches the NAS.
-   - Tokens (input, output including thinking) and time per document, and
-     monthly cost at the current intake.
-10. **Key, account and retention.**
+   - Count wrong values, wrong units and missing values, per model.
+   - Propose a verification method, for example a field set only by the
+     owner that marks the values as verified, and how value fields stay
+     within SPRINT-022 MQ-20.
+8. **Cost and latency.**
+   - Tokens (input, and output including thinking) and time per document, per
+     model, read from the dedicated workspace through the Usage and Cost
+     Analytics API or the Console's per-workspace usage view. The Admin API
+     key stays with the owner and never reaches the NAS.
+   - Monthly cost at the current intake.
+9. **Load and logs.**
+   - Peak RAM and CPU during the pilot, within the memory limit below.
+   - At `LOG_LEVEL=info`, confirm the logs contain no document content, field
+     values or API key.
+10. **Key and retention.**
     - A dedicated API key in a dedicated workspace with a spend limit, in
       private configuration only.
-    - Record the data-retention terms that apply to the workspace.
-    - Zero data retention: Anthropic enables it per organization by
-      arrangement with its sales team; it is not self-serve. The Messages API
-      is eligible, Batches and Files are not. Record whether the organization
-      has it. Covered Models that require 30-day retention are not used.
+    - Record the data-retention terms that apply, and whether the
+      organization has zero data retention (enabled per organization by
+      arrangement with Anthropic, not self-serve).
 11. **Operation.**
-    - Image size, update cadence, how to pin a version, backup and restore.
-    - Whether it can meet the Sprint 021 baseline (see Constraints). A
-      requirement it cannot meet is a finding against adoption.
+    - Confirm that version tags exist for the image and pin it by digest.
+      Record the release cadence and how updates would be reviewed.
+    - What its volumes hold (`prompts`, `config`, `db`), which of it is
+      medical data, and how it is protected and backed up.
+    - Whether it meets the Sprint 021 baseline (see Constraints).
 
 ## Constraints during the Spike
 
-- Medical documents only. Quotations stay excluded by both rights and
-  configuration.
-- No automatic writes. Every proposed change is reviewed by the owner and
-  recorded.
-- paperless-ai runs with:
-  - a pinned image version, by digest;
-  - the Sprint 021 baseline: `cap_drop: ALL`, `no-new-privileges`, a
-    non-root user where the image allows it, a read-only root file system
-    with `tmpfs` where it allows it, `pids_limit`, and `mem_limit` fixed at
-    **1.5 GB** before it starts, `tmpfs` included;
-  - no published port and no public route, reachable only on the internal
-    network;
-  - access for the owner only;
-  - `OCR_WRITE_BACK` off;
-  - mail intake, WebDAV, the built-in archive and its MCP server disabled.
-- The pilot's Compose definition is disposable and stays in private
-  configuration, not in the repository, so the security audit is unaffected.
-  Its `docker inspect` output is recorded in the private evidence to show the
-  baseline. Only a follow-up Sprint adds a `compose.yaml` to the repository.
-- Questions over the archive stay disabled until question 3 is answered.
-- Before the pilot, run a platform backup and confirm it completed.
+- Medical documents only. Quotations stay excluded by the rights of
+  `<service-account>`.
+- `model-init` is not run during the pilot.
+- Settings fixed before the pilot:
+  - `LLM_PROVIDER=anthropic`, with the model under test;
+  - `AUTO_GENERATE_CREATED_DATE=false`, `PRESERVE_EXISTING_METADATA=true`,
+    `CREATE_NEW_TAGS=false`;
+  - `PDF_UPLOAD=false`, `PDF_REPLACE=false`;
+  - `LOG_LEVEL=info`, and `TOKEN_LIMIT` set;
+  - every workflow with `require_approval` on and OCR off, and with
+    `generate_tags`, `generate_correspondents`, `generate_document_types`
+    and `generate_created_date` off; `AUTO_GENERATE_TAGS`,
+    `AUTO_GENERATE_CORRESPONDENTS` and `AUTO_GENERATE_DOCUMENT_TYPE` set to
+    `false`. The only exception is one preview-only workflow for question 6,
+    with `generate_tags` on, whose trigger tag is never applied: it is used
+    only through the preview, which writes nothing;
+  - the custom-field mode that never removes existing fields.
+- The automatic tags (`paperless-gpt-auto`, `paperless-gpt-ocr-auto`) are
+  never applied. If paperless-gpt requires a vision provider setting even
+  with OCR unused, it may only be `anthropic`.
+- The container meets the Sprint 021 baseline: a pinned image by digest,
+  `cap_drop: ALL`, `no-new-privileges`, its default non-root user, a
+  read-only root file system with writable volumes or `tmpfs` where it
+  allows it, `pids_limit`, and `mem_limit` fixed at **512 MB** before it
+  starts. If that is not enough, the Spike records the measured need; it
+  does not raise the limit silently.
+- Network:
+  - the UI port is published only on the NAS LAN address, as `<gpt-port>`,
+    never on every interface; it serves plain HTTP inside the LAN;
+  - the container joins only `<gpt-network>`, a dedicated network shared
+    with Paperless-ngx and no other container. It is not internal, because
+    paperless-gpt must reach the Anthropic API;
+  - Paperless-ngx joins `<gpt-network>` through a change to its
+    `compose.yaml`, versioned in the repository for the pilot and reverted
+    when it ends;
+  - no reverse proxy site and no public route; Caddy does not reach it.
+- **Accepted risk (owner, 2026-12-09):** during the pilot the UI is open to
+  every device on the LAN, without authentication, and can accept changes
+  to medical metadata with the rights of `<service-account>`. The owner
+  considers LAN-only access sufficient for now. Authentication in front of
+  the UI is out of scope for this Spike and for the adoption Sprint, unless
+  the owner decides otherwise later.
+- The pilot's Compose definition, prompts, workflows and configuration are
+  disposable and stay in private configuration, not in the repository, except
+  the Paperless-ngx network change above. The security audit therefore does
+  not check the pilot container; the `docker inspect` output, showing the
+  LAN-only port binding and the baseline, is recorded in private evidence.
+- Before the pilot, the owner runs the platform backup as root and confirms
+  to the team that it completed. The pilot does not start without that
+  confirmation.
 - The API key never appears in Git, logs or chat.
-- At the end, paperless-ai is stopped, its data volume is deleted, the
-  `<service-account>` and its token are deleted, the `<value-field-1>` to
-  `<value-field-5>` custom fields are deleted and removed from the MQ-21
-  allowlist, and the API key is revoked, unless the owner decides otherwise
-  in the findings review.
+- At the end, unless the owner decides otherwise in the findings review:
+  - the container is stopped and its volumes are deleted;
+  - the Paperless-ngx network change is reverted, Paperless-ngx is recreated
+    and `<gpt-network>` is deleted;
+  - `<service-account>` and its token are deleted;
+  - the workflow trigger tags are removed from documents and deleted;
+  - `<value-field-1>` to `<value-field-5>` are deleted and removed from the
+    MQ-21 allowlist;
+  - the API key is revoked.
 
 ## Deliverable and timebox
 
-Timebox: 2 working days, after SPRINT-022 MQ-01 to MQ-04 are complete.
+Timebox: 2 working days.
 
 Deliverable: a findings section in this document containing:
 
 - an answer to each question, with sanitized evidence;
-- the reason the built-in engine was set aside;
-- a table: isolation, write safety, metadata quality, analyte values, cost,
-  NAS load and operational effort;
-- one recommendation: **paperless-ai with constraints** or **neither**.
+- a table: isolation, prompt content, write safety, UI access, metadata
+  quality, analyte values, cost, NAS load and operational effort;
+- one recommendation: **adopt with constraints**, or **do not adopt**.
 
-If paperless-ai is adopted, also state the scope of the follow-up Sprint:
+On adopt, also state the scope of the adoption Sprint:
 
-- rights and isolation;
-- the review flow;
-- whether analyte value fields and questions over the archive are included;
-- the verification method for values;
+- the service account's rights, reconciled by `model-init`, and its
+  access-check profile;
+- LAN-only access as in the pilot: the port bound to the NAS LAN address and
+  `<gpt-network>` shared only with Paperless-ngx, both versioned, with
+  security audit checks for them;
+- the workflows and the review flow;
+- whether analyte value fields are included, and the verification method;
 - monitoring of cost and failures;
+- image pinning and update review;
 - the update to `specs/medical-records.md` naming the accepted provider.
 
 ## Findings
