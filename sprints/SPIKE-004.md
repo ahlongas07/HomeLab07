@@ -9,7 +9,7 @@
 **Created:** 2026-12-03 (revised 2026-12-04: medical scope only; team review
 answered; built-in engine set aside. Revised 2026-12-09: candidate changed to
 paperless-gpt; paperless-ai set aside. Revised 2026-12-10: LAN-only access
-without the reverse proxy)
+without the reverse proxy; OCR by Claude for poorly read documents only)
 
 **Depends On:** Sprint 015 (medical records), Sprint 019 (user isolation),
 Sprint 021 (container baseline), [SPRINT-022](SPRINT-022.md) (applied).
@@ -35,12 +35,17 @@ Sprint 021 (container baseline), [SPRINT-022](SPRINT-022.md) (applied).
   Paperless-ngx. Caddy does not reach it. Its port is bound to the NAS LAN
   address, and it joins a dedicated network shared only with Paperless-ngx.
   Decided by the owner on 2026-12-10.
+- **OCR fallback.** The main goal is better text in the medical archive, so
+  that search and indexing improve. Local OCR stays the default. Claude reads
+  a document only when the local OCR text falls below a measured reading
+  threshold, so AI cost is limited to those documents. Decided by the owner
+  on 2026-12-10.
 
 ## Placeholders
 
 | Placeholder | Meaning |
 |---|---|
-| `<analyte-1>` … `<analyte-5>` | The five analytes measured in question 7 |
+| `<analyte-1>` … `<analyte-5>` | The five analytes measured in question 9 |
 | `<value-field-1>` … `<value-field-5>` | Generic custom field names for extracted values (SPRINT-022 MQ-20) |
 | `<service-account>` | The Paperless account created for paperless-gpt |
 | `<lab-workflow>`, `<imaging-workflow>`, `<summary-workflow>` | The paperless-gpt workflows, one per exam kind, and their trigger tags |
@@ -57,16 +62,19 @@ with Claude as the language model, and under which constraints.
 
 Uses in scope, in order of value:
 
-1. **Descriptive titles**, suggested by paperless-gpt and reviewed by the
+1. **OCR of poorly read documents.** Claude reads again only the medical
+   documents whose local OCR text is below a reading threshold, and its text
+   replaces the document content. The original PDF and the archive file are
+   not changed.
+2. **Descriptive titles**, suggested by paperless-gpt and reviewed by the
    owner.
-2. **Analyte values in custom fields**, proposed by the AI and verified by the
+3. **Analyte values in custom fields**, proposed by the AI and verified by the
    owner.
 
 Correspondents and analyte tags are not suggested by paperless-gpt. They are
 assigned by the SPRINT-022 match rules (MQ-07 to MQ-10), which are
 deterministic, reviewed and free to run, so there is one source and one set
-of tags. The Spike only measures, in preview, whether paperless-gpt would
-find tags the rules miss (question 6).
+of tags.
 
 Out of scope:
 
@@ -74,8 +82,11 @@ Out of scope:
   medical agent already answers questions from full documents through its
   view-only account.
 - Quotations.
-- OCR by the language model, or any change to document content or to the PDF.
-  SPRINT-022 fixed OCR locally.
+- Tag suggestions, even in preview. Analyte tags come only from the
+  SPRINT-022 match rules (MQ-08).
+- OCR by the language model on documents at or above the reading threshold.
+  Local OCR, as fixed in SPRINT-022, stays the default.
+- Any change to the original PDF or to the archive file.
 - Created dates. SPRINT-022 made them deterministic; paperless-gpt never
   changes them.
 - Automatic application of AI results, and any change the owner has not
@@ -121,6 +132,8 @@ To be proven, because the documentation does not settle it:
 - Defaults that write: `AUTO_GENERATE_*` are `true`,
   `PRESERVE_EXISTING_METADATA` is `false`, a custom-field mode replaces all
   existing fields, and OCR text is written back in some modes.
+- Whether OCR works with Claude as the vision provider, and whether its text
+  can be reviewed before it replaces the content.
 - One maintainer and frequent releases.
 
 ## Questions to answer
@@ -144,11 +157,12 @@ To be proven, because the documentation does not settle it:
      is needed.
    - Confirm which document text is sent and how it is cut by `TOKEN_LIMIT`.
 3. **Write safety.**
-   - With every workflow set to require approval and the automatic tags never
-     applied, does anything reach Paperless before the owner accepts it?
+   - With every workflow set to require approval and `paperless-gpt-auto`
+     never applied, does any title or field reach Paperless before the owner
+     accepts it?
    - Confirm that content, the original PDF, the archive file and the created
-     date are untouched after accepting a suggestion. Compare checksums and
-     content before and after.
+     date are untouched after accepting a title or field suggestion (OCR is
+     question 7). Compare checksums and content before and after.
    - Confirm that the custom-field mode used never removes fields.
    - Is every accepted change recorded in the Paperless history under
      `<service-account>`? What can the paperless-gpt undo history revert?
@@ -176,15 +190,38 @@ To be proven, because the documentation does not settle it:
    - Can effort be set? If not, cost is measured at the default effort
      (`medium` for Haiku 5.5, `high` for Sonnet 5.5), and that is a finding.
    - Confirm it calls the native Messages API.
-6. **Quality of titles, and tags in preview.**
+6. **Which documents read poorly.**
+   - Define a reading measure computed without AI from the content Paperless
+     already holds, for example characters per page and the share of
+     recognizable words or of numbers next to a unit. Record the measure and
+     the threshold chosen, and why.
+   - Run it over the current medical exams and list those below the
+     threshold. The owner confirms that the list matches the documents that
+     read badly, and that born-digital PDFs are not on it.
+   - Record how a new exam below the threshold would be marked after
+     consumption.
+7. **OCR by Claude on those documents only.**
+   - On up to 5 documents from that list, run paperless-gpt OCR with the
+     vision provider `anthropic`, one document at a time, started by the
+     owner.
+   - Compare the local OCR text and Claude's text against the PDF: analyte
+     names, values, units and dates. Count the errors of each, and any text
+     Claude adds that is not in the document.
+   - Can the text be reviewed before it replaces the content? If not, that is
+     a finding, and the content before each run is kept in private evidence.
+   - Confirm that only the content changes: the original PDF, the archive
+     file, the created date, tags and custom fields are untouched. Compare
+     checksums and metadata before and after.
+   - Confirm that Paperless search finds terms the local OCR missed, and
+     record the medical sync date review result before and after.
+   - Record how the local content is restored. Reprocessing runs local OCR
+     again and overwrites Claude's text; record how that affects the
+     SPRINT-022 reprocessing procedure.
+8. **Quality of titles.**
    - On 10 lab reports, 3 imaging reports and 2 summaries, compare the
      proposed title with the correct one. How many would the owner accept
      unchanged?
-   - On the same documents, run tag suggestions with the workflow preview,
-     which writes nothing, restricted to the existing analyte tags. Count the
-     tags the rules missed and the wrong ones. This informs whether the rules
-     should be extended; paperless-gpt never applies tags.
-7. **Analyte values.**
+9. **Analyte values.**
    - With `<lab-workflow>` filling `<value-field-1>` to `<value-field-5>`, on
      the same 10 lab reports, compare the extracted `<analyte-1>` to
      `<analyte-5>` values, with units, against the PDF.
@@ -192,23 +229,25 @@ To be proven, because the documentation does not settle it:
    - Propose a verification method, for example a field set only by the
      owner that marks the values as verified, and how value fields stay
      within SPRINT-022 MQ-20.
-8. **Cost and latency.**
+10. **Cost and latency.**
    - Tokens (input, and output including thinking) and time per document, per
      model, read from the dedicated workspace through the Usage and Cost
      Analytics API or the Console's per-workspace usage view. The Admin API
      key stays with the owner and never reaches the NAS.
-   - Monthly cost at the current intake.
-9. **Load and logs.**
+   - OCR tokens and cost per page, per model.
+   - Monthly cost at the current intake, with OCR counted only for the share
+     of new exams below the threshold.
+11. **Load and logs.**
    - Peak RAM and CPU during the pilot, within the memory limit below.
    - At `LOG_LEVEL=info`, confirm the logs contain no document content, field
      values or API key.
-10. **Key and retention.**
+12. **Key and retention.**
     - A dedicated API key in a dedicated workspace with a spend limit, in
       private configuration only.
     - Record the data-retention terms that apply, and whether the
       organization has zero data retention (enabled per organization by
       arrangement with Anthropic, not self-serve).
-11. **Operation.**
+13. **Operation.**
     - Confirm that version tags exist for the image and pin it by digest.
       Record the release cadence and how updates would be reviewed.
     - What its volumes hold (`prompts`, `config`, `db`), which of it is
@@ -230,13 +269,12 @@ To be proven, because the documentation does not settle it:
     `generate_tags`, `generate_correspondents`, `generate_document_types`
     and `generate_created_date` off; `AUTO_GENERATE_TAGS`,
     `AUTO_GENERATE_CORRESPONDENTS` and `AUTO_GENERATE_DOCUMENT_TYPE` set to
-    `false`. The only exception is one preview-only workflow for question 6,
-    with `generate_tags` on, whose trigger tag is never applied: it is used
-    only through the preview, which writes nothing;
+    `false`;
   - the custom-field mode that never removes existing fields.
-- The automatic tags (`paperless-gpt-auto`, `paperless-gpt-ocr-auto`) are
-  never applied. If paperless-gpt requires a vision provider setting even
-  with OCR unused, it may only be `anthropic`.
+- `paperless-gpt-auto` is never applied. OCR runs only on documents from the
+  question 6 list, at most 5, one at a time, started by the owner: from the
+  UI, or by applying `paperless-gpt-ocr-auto` to that document only. The
+  vision provider may only be `anthropic`.
 - The container meets the Sprint 021 baseline: a pinned image by digest,
   `cap_drop: ALL`, `no-new-privileges`, its default non-root user, a
   read-only root file system with writable volumes or `tmpfs` where it
@@ -276,7 +314,9 @@ To be proven, because the documentation does not settle it:
   - the workflow trigger tags are removed from documents and deleted;
   - `<value-field-1>` to `<value-field-5>` are deleted and removed from the
     MQ-21 allowlist;
-  - the API key is revoked.
+  - the API key is revoked;
+  - the content of documents read by Claude is kept or restored, as the
+    owner decides in the findings review.
 
 ## Deliverable and timebox
 
@@ -285,8 +325,8 @@ Timebox: 2 working days.
 Deliverable: a findings section in this document containing:
 
 - an answer to each question, with sanitized evidence;
-- a table: isolation, prompt content, write safety, UI access, metadata
-  quality, analyte values, cost, NAS load and operational effort;
+- a table: isolation, prompt content, write safety, UI access, reading
+  measure, OCR quality, metadata quality, analyte values, cost, NAS load and operational effort;
 - one recommendation: **adopt with constraints**, or **do not adopt**.
 
 On adopt, also state the scope of the adoption Sprint:
@@ -296,6 +336,8 @@ On adopt, also state the scope of the adoption Sprint:
 - LAN-only access as in the pilot: the port bound to the NAS LAN address and
   `<gpt-network>` shared only with Paperless-ngx, both versioned, with
   security audit checks for them;
+- the reading measure, how documents below the threshold are marked, and
+  the OCR review flow;
 - the workflows and the review flow;
 - whether analyte value fields are included, and the verification method;
 - monitoring of cost and failures;
