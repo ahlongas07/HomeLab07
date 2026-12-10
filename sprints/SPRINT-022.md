@@ -464,7 +464,19 @@ marking this Sprint complete.
   2026-12-09: one file per report in the source folder, with the report date
   in its name; the sync uploaded the seven with their dates and category, and
   the package is in the Paperless trash. Later syncs report no error,
-  duplicate or modified file.
+  duplicate or modified file. These seven scanned reports are the new scanned
+  exams of target-host validation step 6: local OCR read them as well as the
+  package, and the date review accepts all seven.
+- Medical agent verification, 2026-12-10, read-only through its view-only
+  account: the reprocessed exams are found by an analyte search; every exam
+  except the summary has a category, and every sensor report has the sensor
+  category; 25 exams carry the correspondent; the corrected dates match the
+  reports in month and year; the removed duplicate and package no longer
+  exist, and the seven body composition reports each carry their own date;
+  no quotation or quotation tag is visible.
+- The agent found three exams performed by a clinic of the same provider.
+  Decided by the project owner on 2026-12-10: the correspondent is the
+  provider, not the clinic that performed the exam, so they keep it.
 - The analyte-group tags of MQ-08 wait for the private list.
 
 ### Quotation readers, default owner and access check (MQ-12 to MQ-21) — in progress
