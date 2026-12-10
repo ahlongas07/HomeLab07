@@ -408,6 +408,12 @@ marking this Sprint complete.
   report. The day may differ, because results of one sample can arrive on
   different days. MQ-05 flags a new exam for review only when the month or the
   year differs.
+- MQ-05 implemented: after every run the sync compares each exam's date with
+  the sample or service dates labelled in its report and counts those with
+  another month or year in a metric that raises a Grafana alert. It only reads:
+  `sync-medico` cannot change exams, so the owner corrects the date or accepts
+  the id in `SYNC_DATE_ACCEPTED`. On the live archive, read-only on
+  2026-12-10, it flags one exam whose date the owner had already accepted.
 
 ### Correspondents, tags and document type (MQ-07 to MQ-11) — in progress
 

@@ -100,6 +100,17 @@ MONTHS = {
     "noviembre": 11, "diciembre": 12,
 }
 
+# Date review (Sprint 022, MQ-05): a created date is accepted when its month
+# and year match a sample or service date labelled in the report. Dates
+# labelled as print, validation, reception or birth dates are ignored.
+DATE_IN_TEXT = re.compile(
+    r"(?<!\d)(?:(\d{1,2})[/.\-](\d{1,2})[/.\-](20\d{2})|(20\d{2})[/.\-](\d{1,2})[/.\-](\d{1,2})"
+    r"|(\d{1,2})[ /\-]*(?:de )?([a-z]{3})[a-z]*\.?[ /\-]*(?:del? )?(20\d{2}))(?!\d)",
+    re.IGNORECASE,
+)
+SAMPLE_LABEL = re.compile(r"toma|muestra|servicio|examen|estudio|ingreso|procedimiento|realiza|atenci", re.IGNORECASE)
+OTHER_LABEL = re.compile(r"nac|impres|valida|recep|report|entrega|result|anterior|previ", re.IGNORECASE)
+
 RESULTS = (
     "uploaded", "skipped", "modified", "duplicate",
     "encrypted_no_password", "unsupported", "failed", "deferred",
@@ -466,7 +477,28 @@ def digests(path):
 # Metrics
 # -----------------------------------------------------------------------------
 
-def publish_metrics(status, started, counts):
+def sample_months(content):
+    """Return the (year, month) of every sample or service date labelled in the text."""
+    months = set()
+    for match in DATE_IN_TEXT.finditer(content or ""):
+        label = content[max(0, match.start() - 32):match.start()]
+        if not SAMPLE_LABEL.search(label) or OTHER_LABEL.search(label):
+            continue
+        g = match.groups()
+        if g[0]:
+            year, month = int(g[2]), int(g[1])
+        elif g[3]:
+            year, month = int(g[3]), int(g[4])
+        else:
+            year, month = int(g[8]), MONTHS.get(fold(g[7]), 0) or {
+                "ene": 1, "feb": 2, "mar": 3, "abr": 4, "may": 5, "jun": 6, "jul": 7,
+                "ago": 8, "sep": 9, "set": 9, "oct": 10, "nov": 11, "dic": 12}.get(fold(g[7])[:3], 0)
+        if 1 <= month <= 12:
+            months.add((year, month))
+    return months
+
+
+def publish_metrics(status, started, counts, date_review=None):
     final = os.path.join(METRICS_DIR, METRICS_FILE)
     now = int(time.time())
     last_success = now if status == 1 else 0
@@ -489,6 +521,10 @@ def publish_metrics(status, started, counts):
     lines += [f"# HELP {METRICS_PREFIX}_files Files per result in the latest completed attempt.",
               f"# TYPE {METRICS_PREFIX}_files gauge"]
     lines += [f'{METRICS_PREFIX}_files{{result="{key}"}} {counts.get(key, 0)}' for key in RESULTS]
+    if date_review is not None:
+        lines += [f"# HELP {METRICS_PREFIX}_date_review Exams whose date has another month or year than the report.",
+                  f"# TYPE {METRICS_PREFIX}_date_review gauge",
+                  f"{METRICS_PREFIX}_date_review {date_review}"]
     try:
         handle, temporary = tempfile.mkstemp(dir=METRICS_DIR, prefix=f".{METRICS_FILE}.")
         with os.fdopen(handle, "w", encoding="utf-8") as output:
@@ -683,6 +719,28 @@ class Sync:
         log(f"SUMMARY {summary}")
         return self.counts["failed"] == 0 and self.counts["encrypted_no_password"] == 0
 
+    def date_review(self, accepted):
+        """Count exams whose created month or year differs from the report (MQ-05).
+
+        Read-only: sync-medico cannot change exams, so the owner corrects the
+        date in Paperless or lists the id in SYNC_DATE_ACCEPTED. Exams without a
+        labelled sample date, summaries and accepted ids are not counted.
+        """
+        summary = self.api.find_by_name("/api/document_types/", TYPE_SUMMARY)
+        flagged = []
+        for document in self.api.all_results("/api/documents/", tags__id__all=self.tags[TAG_MEDICAL],
+                                              fields="id,created,document_type,content"):
+            if document["id"] in accepted or (summary and document.get("document_type") == summary["id"]):
+                continue
+            months = sample_months(document.get("content"))
+            created = str(document.get("created") or "")[:7]
+            if months and created not in {f"{year:04d}-{month:02d}" for year, month in months}:
+                flagged.append(document["id"])
+        if flagged:
+            log(f"WARNING date month or year differs from the report; correct it in Paperless or accept it: ids "
+                f"{', '.join(map(str, sorted(flagged)))}")
+        return len(flagged)
+
 
 def command_sync():
     started = time.time()
@@ -715,8 +773,17 @@ def command_sync():
         sync = Sync(api, namer, passwords, int(os.environ.get("SYNC_TASK_TIMEOUT", "900")),
                     int_env("SYNC_SETTLE_SECONDS", 30))
         counts = sync.counts
+        accepted = json_env("SYNC_DATE_ACCEPTED", [])
+        if not isinstance(accepted, list) or not all(isinstance(i, int) for i in accepted):
+            raise SystemExit("SYNC_DATE_ACCEPTED must be a JSON list of document ids")
         ok = sync.run()
-        publish_metrics(1 if ok else 0, started, counts)
+        try:
+            review = sync.date_review(set(accepted))
+        except ApiError as error:
+            # The review never fails the sync; the metric is left out instead.
+            log(f"WARNING date review skipped: {namer.mask(str(error))}")
+            review = None
+        publish_metrics(1 if ok else 0, started, counts, review)
         return EXIT_OK if ok else EXIT_FAILED
     except Unreachable as error:
         log(f"ERROR Paperless unreachable: {error}")

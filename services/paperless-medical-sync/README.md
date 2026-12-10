@@ -88,6 +88,7 @@ chmod 600 ../HomeLab07.private/env/paperless-medical-sync.env
 | `SYNC_CATEGORY_MAP` | JSON: folder name → category tag |
 | `SYNC_TAG_RULES` | JSON: tag → match rule on exam content (`model-init` and `retag` only; default none) |
 | `SYNC_CORRESPONDENT_RULES` | JSON: laboratory → match rule on exam content (`model-init` and `retag` only; default none) |
+| `SYNC_DATE_ACCEPTED` | JSON list of exam ids whose date was accepted although its month or year differs from the report (default `[]`) |
 | `SYNC_PERSONAL_PATTERNS` | JSON list of case-insensitive regular expressions removed from titles and masked in logs |
 | `PAPERLESS_SYNC_TOKEN` | Secret: `sync-medico` API token |
 | `PDF_PASSWORDS` | Secret: JSON list of PDF passwords tried in order |
@@ -127,6 +128,18 @@ tags `medico`, `revisar-fecha` and `revisar-titulo` cannot have a rule.
 Paperless applies rules with the rights of the uploading user, so
 `sync-medico` holds `view_correspondent` and view on each managed laboratory.
 A tag without a rule keeps the matching configured in Paperless.
+
+<a id="date-review"></a>
+After every run the sync compares the date of each archived exam with the
+sample or service date labelled in its report (`toma`, `muestra`, `servicio`,
+`examen`, `ingreso`…); print, validation, reception and birth dates are
+ignored. A date is accepted when month and year match, because results of one
+sample can arrive on different days. Exams with another month or year are
+logged by id and counted in the `date_review` metric, which raises the Grafana
+alert `Medical exam date needs review`. The review only reads: correct the date
+in Paperless, or add the id to `SYNC_DATE_ACCEPTED` and recreate the
+container. Exams without a labelled date and documents of type `Resumen` are
+not reviewed.
 
 ## Deployment
 
@@ -373,7 +386,9 @@ objects of another owner never shared or reassigned (ISO-01), an unowned
 contract tag adopted, `reader-cleanup` removing only the read-only users and
 changing nothing on a second run, and the unowned-object warning. Sprint 022
 adds managed match rules, invalid rules stopping without writes, a wrong
-algorithm reconciled, and `retag` adding only what is missing.
+algorithm reconciled, `retag` adding only what is missing, and the date review
+recognizing sample dates, flagging only another month or year and writing
+nothing.
 
 ```bash
 ./operation/compose.sh paperless-medical-sync ps

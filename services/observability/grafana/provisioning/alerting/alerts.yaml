@@ -178,6 +178,39 @@ groups:
           runbook: docs/observability/ALERTS.md#batch-operation-failed-or-stale
         labels: {platform: homelab07, severity: warning}
 
+      - uid: hl07-medical-date-review
+        title: Medical exam date needs review
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: homelab07-prometheus
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              <<: *prometheus_query
+              expr: homelab07_paperless_medical_sync_date_review
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator: {params: [0], type: gt}
+                  operator: {type: and}
+                  query: {params: [A]}
+                  reducer: {params: [], type: last}
+                  type: query
+              datasource: {type: __expr__, uid: __expr__}
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: B
+              type: classic_conditions
+        noDataState: OK
+        execErrState: OK
+        for: 5m
+        annotations:
+          summary: An archived exam has a date in another month or year than its report.
+          runbook: docs/observability/ALERTS.md#medical-exam-date-review
+        labels: {platform: homelab07, severity: warning}
+
       - uid: hl07-quote-sync-pending
         title: Quote archive file pending too long
         condition: B

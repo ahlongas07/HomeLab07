@@ -57,6 +57,10 @@
 
 ### Added
 
+- Review the date of archived exams after every medical sync: an exam whose
+  month or year differs from the sample date in its report is logged, counted
+  and raises a Grafana alert; ids accepted by the owner are excluded
+  (`SYNC_DATE_ACCEPTED`, Sprint 022).
 - Reconcile the view-only access of the `cotizaciones-lectores` group with
   `quote-sync readers-init`, give documents without an uploader a default owner
   with `operation/paperless-owner-init.sh`, and extend

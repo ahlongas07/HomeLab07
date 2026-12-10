@@ -17,6 +17,14 @@ remediation. Preserve evidence before restarting or modifying a service.
 3. Confirm the textfile directory remains mounted and writable by the producer.
 4. Run the operation manually only after checking for an existing lock.
 
+## Medical exam date needs review
+
+The medical records sync found an archived exam whose date has another month
+or year than the sample or service date of its report. The sync log names the
+ids. Open each exam, correct the date in Paperless, or, if the date is right,
+add its id to `SYNC_DATE_ACCEPTED` in the private environment and recreate the
+sync. See [date review](../../services/paperless-medical-sync/README.md#date-review).
+
 ## Backup stale
 
 1. Do not apply retention.
