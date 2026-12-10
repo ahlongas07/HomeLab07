@@ -397,9 +397,17 @@ marking this Sprint complete.
   (most cases) or a wrong year; a report without a date in its path received
   one from its content with day and month exchanged.
 - Seven dates that come from their folder differ from the content and were
-  accepted by the project owner. Two reports still wait for an answer.
+  accepted by the project owner.
+- Two more dates corrected on 2026-12-10 with the project owner: a report and
+  its companion carried the first day of their folder month and now carry the
+  service date the report states. Eleven dates corrected in total.
 - Limits: in 45 exams the created date appears in the content without a clear
   label, and 8 have no date to compare, so these are not confirmed.
+- Criterion decided by the project owner on 2026-12-10: a created date is
+  acceptable when its month and year match the sample or service date of the
+  report. The day may differ, because results of one sample can arrive on
+  different days. MQ-05 flags a new exam for review only when the month or the
+  year differs.
 
 ### Correspondents, tags and document type (MQ-07 to MQ-11) — in progress
 
@@ -441,6 +449,12 @@ marking this Sprint complete.
   that stays. A sync afterwards did not upload it again. The report that stays
   carries the reception date instead of the sample date and belongs to
   `<wrong-date-documents>` (MQ-06).
+- Multi-exam package: one document held seven body composition reports from
+  2025-03-13 to 2026-03-16 under the first date. The project owner split it on
+  2026-12-09: one file per report in the source folder, with the report date
+  in its name; the sync uploaded the seven with their dates and category, and
+  the package is in the Paperless trash. Later syncs report no error,
+  duplicate or modified file.
 - The analyte-group tags of MQ-08 wait for the private list.
 
 ### Quotation readers, default owner and access check (MQ-12 to MQ-21) — in progress
