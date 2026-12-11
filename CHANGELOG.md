@@ -230,6 +230,25 @@
 
 ### Changed
 
+- Update platform images after the review of 2026-12-11, each pinned by
+  digest and compared with the pinned scanner against the same vulnerability
+  database (fixable critical and high findings):
+  - Landing page Nginx 1.30.7 to 1.30.9-alpine (`sha256:f4d899d8…`):
+    `libxml2` and OpenSSL fixed, 14 high to 3; the configuration passes
+    `nginx -t` on the new image.
+  - Valkey 8.1.11 on Alpine 3.24 to 8.1.13 on Alpine 3.25
+    (`sha256:bed06242…`): 9 high to 0.
+  - Keycloak 26.8.2 to its 2026-12-07 rebuild (`26.8.2-4`,
+    `sha256:b12c63c2…`): `sqlite-libs` fixed, 7 high to 4; no model migration.
+  - Nextcloud 33.0.11 to 33.0.12-apache (`sha256:f4a0fdd9…`): OpenSSL and
+    `libzstd1` fixed, 4 critical and 27 high to 4 critical and 20 high; PHP,
+    Apache and Debian are unchanged and the image runs `occ upgrade`.
+  - Paperless medical and quote sync base `python:3.13-alpine3.24` to
+    `python:3.13-alpine3.25` (`sha256:87f4d9a3…`) with `qpdf` 12.4.2-r0:
+    10 high to 0; unit tests and the `qpdf` calls pass on the new image.
+  - Private pins: Prometheus v3.13.5 to v3.13.7 (3 high to 0; `promtool`
+    accepts the configuration and rules) and Homebridge `2026-11-30` to
+    `2026-12-11` (Node.js 26.15.0; 15 high to 0).
 - Update the shared MariaDB from 11.4.13 to 11.4.14 pinned by digest
   (`sha256:221c31c8…`, amd64 `sha256:27531ed8…`): an LTS maintenance release
   with 13 upstream CVE fixes (three rated 7.4–7.5). Its behavior changes

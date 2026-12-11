@@ -27,7 +27,7 @@ lives in the repository and the Roadmap.
 
 ## Technology
 
-- Nginx `1.30.7-alpine` pinned by digest (official stable image), run as the
+- Nginx `1.30.9-alpine` pinned by digest (official stable image), run as the
   image's unprivileged `nginx` user (UID `101`) and listening on `8080`
 - Docker Compose
 - HTML
@@ -70,8 +70,8 @@ docker inspect homelab07-landing-page \
 docker exec homelab07-landing-page nginx -v
 ```
 
-The expected references are `nginx:1.30.7-alpine@sha256:caf4e1e0…` (the full
-digest is in `compose.yaml`) and `nginx/1.30.7`.
+The expected references are `nginx:1.30.9-alpine@sha256:f4d899d8…` (the full
+digest is in `compose.yaml`) and `nginx/1.30.9`.
 
 Confirm the hardening baseline (Sprint 021):
 

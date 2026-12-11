@@ -53,7 +53,7 @@ Valkey is not responsible for:
 The image uses a fixed patch and Alpine release tag, pinned by digest:
 
 ```text
-valkey/valkey:8.1.11-alpine3.24@sha256:2602ace2be6569bc2bbb06f873776516ab9089821525be34f4305c67eb9db02a
+valkey/valkey:8.1.13-alpine3.25@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f
 ```
 
 The fixed tag improves deployment repeatability. Update it deliberately after

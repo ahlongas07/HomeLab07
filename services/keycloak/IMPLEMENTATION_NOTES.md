@@ -242,3 +242,19 @@ login). Detailed evidence remains in the private evidence location.
 - [x] Nextcloud redirects its OIDC login to Keycloak (`303`).
 - [x] Security audit without required-control failures; platform status
       passes.
+
+## Image Rebuild 26.8.2-4 (2026-12-11)
+
+Reviewed on 2026-12-11 as a digest-only update: the Keycloak version stays at
+26.8.2, so no model migration runs and no configuration changes.
+
+| | Current | Target |
+|---|---|---|
+| Tag | `26.8.2` (rebuild `26.8.2-3`, 2026-11-19) | `26.8.2` (rebuild `26.8.2-4`, 2026-12-07) |
+| Index digest | `sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3` | `sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43` |
+| amd64 manifest | `sha256:75b5c435…` | `sha256:410dba713cf9941eb26caf66ab3e382d7a5600b478906f476345503432cfaa51` |
+| Runtime | OpenJDK 21.0.13.1 | OpenJDK 21.0.13.1 |
+
+Fixable high findings move from 7 to 4: the base image `sqlite-libs` is
+fixed; `guava` and `glibc` remain. The Keycloak library set (351 JARs) is the
+same. Rollback restores the previous digest without database recovery.

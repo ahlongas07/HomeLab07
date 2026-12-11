@@ -191,3 +191,20 @@ downtime). Detailed evidence remains in the private evidence location.
 - [x] Owner checks confirmed by the project owner on 2026-12-02: the
       accessories work from the Home app without re-pairing; the mDNS
       coexistence warning has no visible effect.
+
+## Image Update (2026-12-11)
+
+Reviewed on 2026-12-11 as an image update only. The stable `2026-12-11` image
+changes Node.js and the Ubuntu packages; Homebridge core, the UI and FFmpeg
+are unchanged, so the persistent root is not rewritten.
+
+| | Current | Target |
+|---|---|---|
+| Stable tag | `2026-11-30` | `2026-12-11` |
+| amd64 digest | `sha256:8cbf22277c112db7cd761ca31b3a936413c482bd7d81ecfdf026120f59c0dc0b` | `sha256:d5174f8854ba3fc086ba04f6d51febb229626e874c1be9122bcc01e2b066aa0b` |
+| Node.js | 26.13.1 | 26.15.0 |
+| Homebridge core, UI, FFmpeg | 2.5.1, 5.30.2, 2.2.2 | 2.5.1, 5.30.2, 2.2.2 |
+
+Fixable high findings move from 15 to 0 (`glibc`, `dbus` and `locales`). The
+image pin is private: the project owner changes `HOMEBRIDGE_IMAGE` with a
+dated copy of the previous file, and rollback restores it.

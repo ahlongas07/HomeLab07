@@ -1,10 +1,10 @@
 # HomeLab07 medical exam sync (Sprint 015).
 # Base image and qpdf are pinned; update them deliberately and rescan the image.
-FROM python:3.13-alpine3.24@sha256:7984cf56ceaddebe4fefeb75d64000b9f45d8b77b11a09b24524da6cdc3af0c8
+FROM python:3.13-alpine3.25@sha256:87f4d9a392eadb3a39dc97fbed5a9cc78656c84b3d9b90661ec819ac16aa44c5
 
 # tzdata follows the pinned Alpine branch so TZ matches PAPERLESS_TIME_ZONE.
 # hadolint ignore=DL3018
-RUN apk add --no-cache qpdf=12.3.2-r0 tzdata
+RUN apk add --no-cache qpdf=12.4.2-r0 tzdata
 
 # The code uses only the standard library; pip and its vendored packages are
 # never run, so they are removed from the runtime image.

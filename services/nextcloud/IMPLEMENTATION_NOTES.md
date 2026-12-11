@@ -13,7 +13,7 @@ and private configuration are outside this repository change.
 
 ## Decisions
 
-- `nextcloud:33.0.11-apache` is pinned by digest for application and cron
+- `nextcloud:33.0.12-apache` is pinned by digest for application and cron
   (33.0.6 until the 2026-10-22 security update, 33.0.10 until the 2026-11-17
   security update).
 - The dedicated NAS root has explicit `html` and `data` directories.
@@ -464,6 +464,31 @@ service). Detailed evidence remains in the private evidence location.
 - [x] `status.php` returns `200`, WebDAV `401` without a session and the
       OIDC login redirects to Keycloak (`303`).
 - [x] Cron ran after the deployment (19:10 UTC); platform status passes.
+
+## Security Update 33.0.11 → 33.0.12 (2026-12-11)
+
+Reviewed on 2026-12-11 as a version update only, after comparing the current
+and candidate images with the pinned scanner and the vulnerability database
+of that day. Nextcloud stays on branch 33.
+
+| | Current | Target |
+|---|---|---|
+| Tag | `nextcloud:33.0.11-apache` | `nextcloud:33.0.12-apache` |
+| Index digest | `sha256:73d52a6c57497a619120d1fca99d559f09dad52fb5e542051e31ebc66e05c7f3` | `sha256:f4a0fdd931e4200a8c02b24e6840d7d3c90ea74e7072e9c9ee920b76be368484` |
+| amd64 manifest | `sha256:dac919ea…` | `sha256:37763d9a4cda11e06ba9d85c26061299cab3fbae6c33448b536d53684f2072dc` |
+| PHP, Apache, Debian | 8.4.28, 2.4.71, 13.8 | 8.4.28, 2.4.71, 13.8 |
+
+Fixable findings move from 4 critical and 27 high to 4 critical and 20 high:
+OpenSSL 3.5.10 and `libzstd1` are fixed; the four critical findings are in
+Debian `apache2`, not yet rebuilt upstream. The image's
+`mods-available/mpm_prefork.conf` and PHP `conf.d` file set are identical, so
+the versioned worker limit and session file still apply. `user_oidc` 8.13.0
+supports Nextcloud 29–36. The Azure Storage SDK file of the repository secret
+exception is unchanged in path.
+
+The official image runs `occ upgrade` on start. Nextcloud does not support
+downgrades: rollback restores the pre-upgrade recovery point, so the platform
+backup runs immediately before the update.
 
 ## External Libraries Migration (SFTP to Local)
 
