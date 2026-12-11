@@ -477,7 +477,25 @@ marking this Sprint complete.
 - The agent found three exams performed by a clinic of the same provider.
   Decided by the project owner on 2026-12-10: the correspondent is the
   provider, not the clinic that performed the exam, so they keep it.
-- The analyte-group tags of MQ-08 wait for the private list.
+- MQ-08, list received on 2026-12-10: the medical team proposed eleven
+  `<analyte-tag>` groups with their terms, tested on the archive. Decided by
+  the project owner on 2026-12-10: sensor reports and the summary get no
+  analyte tag, through an exclusion inside each rule, because Paperless rules
+  only read content.
+- The rules are regular expressions in private configuration. Paperless
+  accepts at most 256 characters per rule: the first `model-init` stopped on
+  that limit after creating one tag and changing no document, and the rules
+  were shortened without changing what they match. Evaluated read-only with
+  the Paperless regular expression engine on the 89 exams: the same exams the
+  medical team listed, and at most 11 ms per rule on the longest content,
+  against the 100 ms limit after which Paperless treats a rule as not
+  matching.
+- MQ-08 and MQ-10, 2026-12-11: the project owner ran `model-init`,
+  `retag-preview` and `retag`. Checked read-only afterwards: the stored rules
+  equal the private configuration and have the exam owner as owner; 26 of
+  the 28 exams in the laboratory category gained at least one analyte tag,
+  exactly as listed; no category or correspondent was added. The other two
+  stay without an analyte tag because no group covers them.
 
 ### Quotation readers, default owner and access check (MQ-12 to MQ-21) — in progress
 
@@ -520,5 +538,5 @@ marking this Sprint complete.
   Paperless applied the quotation readers workflow, `juanchoai` confirmed it
   can read and write its files, and the project owner confirmed that the
   `cotizaciones-lectores` member sees the new quotation.
-- Every target-host validation step is done except the analyte tags of
-  MQ-08 in step 5. The new scanned exam is step 6, recorded above.
+- Every target-host validation step is done. The new scanned exam is step 6
+  and the analyte tags are step 5, both recorded above.
