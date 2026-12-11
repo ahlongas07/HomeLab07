@@ -230,6 +230,14 @@
 
 ### Changed
 
+- Update the private Alloy pin from v1.21.3 to v1.22.1
+  (`sha256:74a1164f…`, amd64 `sha256:4572ce4d…`): `x/crypto`, `x/net`,
+  `klauspost/compress` and Ubuntu `apt` and glibc fixes, 8 high findings with
+  a fix to 2 (OpenTelemetry `configgrpc` and `confighttp`). The 1.22 breaking
+  changes affect `loki.enrich`, `prometheus.enrich` and `otelcol` connectors,
+  which the configuration does not use; it passes `alloy validate` on the new
+  image. On the target host, after the update, every Prometheus target is up,
+  both blackbox probes succeed and proxy logs reach Loki.
 - Update platform images after the review of 2026-12-11, each pinned by
   digest and compared with the pinned scanner against the same vulnerability
   database (fixable critical and high findings):

@@ -219,3 +219,5 @@ Target result (2026-12-11, recreated at 15:34 UTC):
 - [x] The entrypoint kept Homebridge core 2.5.1 in the persistent root; the
       primary bridge and the camera child bridge start on their previous
       ports and every camera is published in `52100-52150`.
+- [x] Owner check confirmed by the project owner on 2026-12-11: the
+      accessories work from the Home app.
