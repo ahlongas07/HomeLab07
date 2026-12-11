@@ -208,6 +208,25 @@ answered as `homelab07-paperless-ngx`. Everything was deleted afterwards.
       and analyte tags from the content rules.
 - [x] Peak memory 878 MiB of 2 GiB.
 
+Deployed on the target host on 2026-12-11 with
+`./operation/compose.sh paperless-ngx up -d`, after the platform backup of
+that day and a database dump taken just before the deployment; no document
+changed between the backup and the deployment.
+
+- [x] The container is healthy on the pinned 3.6.0 digest; no migration is
+      pending.
+- [x] `homelab07-paperless-ngx` answers `200` from the sync network; an
+      unlisted host gets `400`.
+- [x] After a restart of both syncs: medical sync 89 skipped, quote sync 4
+      skipped, no failure.
+- [x] Through the public route, the login page and the frontend answer `200`
+      and the API redirects to login without a session.
+- [x] `paperless-access-check.sh` passes for `juanchoai` (11/11),
+      `medical-reader` (9/9) and `cotizaciones-lectores` (9/9).
+- [x] `status.sh` passes; `security-audit.sh` reports no failure.
+- The Sprint 022 tools (`model-init`, `readers-init`, `retag-preview`) were
+  exercised in the rehearsal only.
+
 ## Decision Gates
 
 - Stop if Valkey produces protocol errors or silently loses documents.
