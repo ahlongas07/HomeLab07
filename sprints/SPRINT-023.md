@@ -55,7 +55,7 @@ instead of defining its own measure. This Sprint comes before the Spike pilot.
 | `<ocr-score-account>` | The view-only Paperless account used by the scoring job |
 | `<scope-map>` | The private mapping from document owner ID to scope |
 | `<lexicon-medical>`, `<lexicon-quotations>` | Private term lists per scope: analyte names, units, laboratory terms; shipping and commercial terms |
-| `<kind-map>` | The private mapping from Paperless document type ID to kind |
+| `<kind-map>` | The private mapping from category tag ID and Paperless document type ID to kind |
 | `<known-bad-report>` | The medical report known to read badly, included in the calibration sample |
 | `<reference-sample>` | The calibration documents and their hand transcriptions |
 | `<paperless-url>` | The public address of Paperless used by the dashboard links |
@@ -130,10 +130,15 @@ checked by hand.
   - a source, from its original file: `born_digital` (PDF with its own text
     layer), `scan` (PDF without text layer), `image` (JPEG, PNG or other
     image) or `other_format` (office files, e-mail and the rest);
-  - a kind, from its Paperless document type through `<kind-map>`: `lab`,
-    `imaging`, `summary` or `other`. Types missing from the map are `other`.
-    The kind is generic on purpose: category and type names never reach
-    metrics, because a medical category name is health information.
+  - a kind, `lab`, `imaging`, `summary` or `other`, through `<kind-map>`:
+    first from its category tag, then from its Paperless document type.
+    Every exam shares one document type and its category is a tag, so the
+    tag is what tells a lab report from an imaging report. With tags of
+    several kinds, the order `lab`, `imaging`, `summary`, `other` decides.
+    Documents with no mapped tag or type are `other`. Decided by the owner on
+    2026-12-11, after the rehearsal showed one type for every exam. The kind
+    is generic on purpose: category and type names never reach metrics,
+    because a medical category name is health information.
 - **OS-02 Signals.** **Given** the content Paperless holds and its page
   count, **when** the job scores it, **then** it computes these signals, each
   from 0 to 1. Starting scales, which calibration may change:
@@ -295,7 +300,7 @@ though the other signals look healthy.
   It is not a superuser, belongs to no group and holds only
   `view_document`. A write attempt with its token is refused (403).
   Because it cannot read users or document types, `<scope-map>` and
-  `<kind-map>` map numeric owner and document type IDs.
+  `<kind-map>` map numeric owner, tag and document type IDs.
 - **OS-11 Nothing else.** `<ocr-score-account>` does not hold
   `view_paperlesstask`, and holds no right on users, groups, mail accounts,
   workflows, settings, tags, correspondents, document types or custom
