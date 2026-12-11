@@ -208,3 +208,14 @@ are unchanged, so the persistent root is not rewritten.
 Fixable high findings move from 15 to 0 (`glibc`, `dbus` and `locales`). The
 image pin is private: the project owner changes `HOMEBRIDGE_IMAGE` with a
 dated copy of the previous file, and rollback restores it.
+
+Target result (2026-12-11, recreated at 15:34 UTC):
+
+- [x] Recovery point: platform backup completed successfully at 15:19 UTC.
+- [x] The private image pin was changed with a dated copy of the previous
+      file; `operation/homebridge-storage-check.sh` passes with the new image.
+- [x] Runtime `homebridge/homebridge@sha256:d5174f88…`, healthy, no
+      restarts; host network, not privileged; Node.js 26.15.0.
+- [x] The entrypoint kept Homebridge core 2.5.1 in the persistent root; the
+      primary bridge and the camera child bridge start on their previous
+      ports and every camera is published in `52100-52150`.

@@ -258,3 +258,12 @@ Reviewed on 2026-12-11 as a digest-only update: the Keycloak version stays at
 Fixable high findings move from 7 to 4: the base image `sqlite-libs` is
 fixed; `guava` and `glibc` remain. The Keycloak library set (351 JARs) is the
 same. Rollback restores the previous digest without database recovery.
+
+Target result (2026-12-11, recreated at 15:14 UTC):
+
+- [x] Runtime `quay.io/keycloak/keycloak:26.8.2@sha256:b12c63c2…`, healthy,
+      no restarts; Keycloak started in 7.1 s without a model migration.
+- [x] Discovery answers for the `homelab07` and `master` realms; Nextcloud
+      redirects its OIDC login to Keycloak (`303`).
+- [x] Security audit without required-control failures; platform status
+      passes.

@@ -490,6 +490,25 @@ The official image runs `occ upgrade` on start. Nextcloud does not support
 downgrades: rollback restores the pre-upgrade recovery point, so the platform
 backup runs immediately before the update.
 
+Target result (2026-12-11, deployed at 15:20 UTC). Detailed evidence remains
+in the private evidence location.
+
+- [x] Pre-upgrade recovery point: platform backup run by the project owner,
+      completed successfully at 15:19 UTC.
+- [x] Application and cron run `nextcloud:33.0.12-apache@sha256:f4a0fdd9…`
+      without restarts; the entrypoint upgraded from 33.0.11.2. The usual
+      `redis.config.php` and `s3.config.php` template warnings appear.
+- [x] `occ status` reports 33.0.12, no maintenance mode and no pending
+      database upgrade; `occ integrity:check-core` clean; `user_oidc` 8.13.0
+      enabled.
+- [x] `status.php` reports 33.0.12; WebDAV returns `401` without a session;
+      the OIDC login redirects to Keycloak (`303`). No proxy `5xx` after the
+      deployment.
+- [x] `MaxRequestWorkers 10` applies; memory 1.04 GiB of 2 GiB after start.
+- [x] Cron ran after the deployment (15:25 UTC).
+- [x] Security audit without required-control failures; platform status
+      passes.
+
 ## External Libraries Migration (SFTP to Local)
 
 Approved by the project owner on 2026-12-02 as a Platform Enhancement ahead
