@@ -103,6 +103,28 @@ services:
     depends_on:
       - prometheus
       - loki
+    # The dashboard provider reads /tmp/homelab07-dashboards (tmpfs), assembled
+    # on every start: links to the repository dashboards, so their edits still
+    # load without a restart, plus dashboards rendered from templates that hold
+    # a private value. Grafana does not substitute environment values inside
+    # dashboard files. Only an https:// origin is accepted.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        case "$${GRAFANA_PAPERLESS_URL}" in
+          https://*/* | https://*[!A-Za-z0-9.:-]*) echo "GRAFANA_PAPERLESS_URL must be an https:// origin" >&2; exit 1 ;;
+          https://?*) ;;
+          *) echo "GRAFANA_PAPERLESS_URL must be an https:// origin" >&2; exit 1 ;;
+        esac
+        mkdir -p /tmp/homelab07-dashboards
+        ln -sf /var/lib/grafana/dashboards/*.json /tmp/homelab07-dashboards/
+        for template in /etc/grafana/dashboard-templates/*.json; do
+          sed "s|__PAPERLESS_PUBLIC_URL__|$${GRAFANA_PAPERLESS_URL}|g" "$${template}" \
+            > "/tmp/homelab07-dashboards/$${template##*/}"
+        done
+        exec /run.sh
     ports:
       - "${GRAFANA_LAN_BIND_ADDRESS:?GRAFANA_LAN_BIND_ADDRESS is required}:${GRAFANA_LAN_PORT:-3000}:3000"
     environment:
@@ -118,10 +140,13 @@ services:
       GF_SERVER_ENABLE_GZIP: "true"
       GF_PATHS_PROVISIONING: /etc/grafana/provisioning
       GF_PATHS_BUNDLED_PLUGINS: /var/lib/grafana/plugins-bundled
+      # Public Paperless origin for the "Open in Paperless" links (Sprint 023).
+      GRAFANA_PAPERLESS_URL: ${GRAFANA_PAPERLESS_URL:?GRAFANA_PAPERLESS_URL is required}
     volumes:
       - ${HOMELAB07_OBSERVABILITY_ROOT:?HOMELAB07_OBSERVABILITY_ROOT is required}/grafana:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./grafana/dashboard-templates:/etc/grafana/dashboard-templates:ro
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
     networks:

@@ -1,0 +1,38 @@
+services:
+  paperless-ocr-score:
+    build:
+      context: .
+    image: homelab07/paperless-ocr-score:sprint-023
+    container_name: homelab07-paperless-ocr-score
+    # A batch job: started by operation/paperless-ocr-score.sh from its systemd
+    # timer or by hand, never kept running.
+    restart: "no"
+    # Secrets are loaded as runtime variables only; never interpolate them here.
+    env_file:
+      - ${HOMELAB07_PRIVATE_ROOT:?HOMELAB07_PRIVATE_ROOT is required}/env/paperless-ocr-score.env
+    user: "${OCR_SCORE_UID:?OCR_SCORE_UID is required}:${OCR_SCORE_GID:?OCR_SCORE_GID is required}"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${OCR_SCORE_MEMORY_LIMIT:-256m}
+    cpus: 1
+    pids_limit: 32
+    tmpfs:
+      # Original files are downloaded here one at a time and deleted after
+      # their text layer is read; nothing of a document reaches a disk.
+      - /tmp:size=160m,mode=1777,noexec,nosuid
+    volumes:
+      # Term lists, verified sample: private, read-only.
+      - ${HOMELAB07_PRIVATE_ROOT:?HOMELAB07_PRIVATE_ROOT is required}/env/paperless-ocr-score:/config:ro
+      # Baselines and reports: private, readable only by the owner and the job.
+      - ${OCR_SCORE_REPORT_ROOT:?OCR_SCORE_REPORT_ROOT is required}:/reports
+      - ${OCR_SCORE_METRICS_ROOT:?OCR_SCORE_METRICS_ROOT is required}:/metrics
+    networks:
+      - homelab07-internal
+
+networks:
+  homelab07-internal:
+    name: homelab07-internal
+    external: true

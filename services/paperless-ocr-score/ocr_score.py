@@ -1,0 +1,1005 @@
+#!/usr/bin/env python3
+"""HomeLab07 Paperless OCR reading score (Sprint 023).
+
+Scores how well the text Paperless-ngx holds for each document matches what
+the document says, without AI and without writing to Paperless.
+
+Commands:
+  score                score every document, update the private report and
+                       the metrics; store a baseline for documents scored for
+                       the first time
+  baseline-reset ID... set the baseline of these documents again from their
+                       current score (owner only; records who and when)
+  access-init          reconcile the view-only scoring account, its view on
+                       every document and the workflow that covers new
+                       documents; reads a temporary administrator token on stdin
+  check                validate the configuration without calling Paperless
+  build-words FILE...  image build only: fold expanded dictionaries into the
+                       general word list on stdout
+
+Standard library only, plus pdftotext from poppler-utils for the text layer
+of born-digital PDFs. Document text and original files are held in memory or
+in the tmpfs at OCR_SCORE_TMP only; nothing of their content is written to
+disk, metrics, logs, baselines or reports (OS-15).
+"""
+
+import csv
+import getpass
+import json
+import math
+import os
+import re
+import secrets
+import subprocess
+import sys
+import tempfile
+import time
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections import Counter
+from dataclasses import dataclass, field
+
+# --- Score model (OS-02 to OS-05) --------------------------------------------
+# Weights and scales are public; every change increases SCORE_VERSION (OS-03).
+
+SCORE_VERSION = 1
+
+DENSITY_FULL = 200        # non-space characters per page that count as full density
+WORDS_FULL = 0.85         # share of recognizable words that counts as full
+NOISE_FULL = 0.20         # share of affected characters that counts as full noise
+
+WEIGHTS_LAB = {"density": 0.25, "words": 0.30, "noise": 0.20, "structure": 0.25}
+# Other kinds share the weight of structure among D, R and N in proportion.
+_REST = 1 - WEIGHTS_LAB["structure"]
+WEIGHTS_OTHER = {name: WEIGHTS_LAB[name] / _REST for name in ("density", "words", "noise")}
+
+GREEN_FROM = 80
+YELLOW_FROM = 60
+
+COLOURS = ("green", "yellow", "red", "unscored")
+COLOUR_RANK = {"red": 0, "yellow": 1, "green": 2}
+SCOPES = ("medical", "quotations", "other", "unowned")
+KINDS = ("lab", "imaging", "summary", "other")
+SOURCES = ("born_digital", "scan", "image", "other_format")
+CHANGES = ("improved", "same", "worse", "not_comparable")
+REASONS = ("density", "words", "noise_symbols", "noise_split", "noise_confusion", "structure", "text_layer")
+NOISE_PARTS = ("symbols", "split", "confusion")
+
+# Tie order of OS-03a: the first in this list wins a tie.
+REASON_TIE_ORDER = ("text_layer", "structure", "words", "density", "noise")
+
+# Characters that are ordinary in reports and quotations; any other symbol or
+# punctuation character counts as noise.
+ORDINARY_SYMBOLS = set(".,;:()[]{}%/\\-+<>=≤≥±–—_'\"«»“”‘’´`°ºª#*&@$€£¥!?¿¡·•|~^µ×÷²³½¼¾")
+
+# Units and codes that legitimately mix letters and digits. Scope term lists
+# add their own (for example analyte codes); these are generic.
+GENERIC_CODES = {
+    "m2", "m3", "cm2", "cm3", "mm2", "mm3", "km2", "dm3", "co2", "o2", "h2o", "h2",
+    "b1", "b2", "b6", "b9", "b12", "d2", "d3", "k2", "t3", "t4", "a1", "a4", "a3",
+    "1er", "2do", "3er", "4to", "1st", "2nd", "3rd", "4th", "20ft", "40ft", "40hc", "45hc",
+    "mp3", "mp4", "pdf2", "x2", "x3", "2x", "3x", "4x",
+}
+
+LETTER_RUN = re.compile(r"[^\W\d_]+")
+TOKEN = re.compile(r"\S+")
+NUMBER = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)?(?![\w])")
+RANGE = re.compile(
+    r"\d+(?:[.,]\d+)?\s*[-–]\s*\d+(?:[.,]\d+)?"
+    r"|[<>≤≥]\s*=?\s*\d+(?:[.,]\d+)?"
+    r"|\bhasta\s+\d+(?:[.,]\d+)?",
+)
+# Three or more single letters in a row: "G l u c o s a".
+SPLIT_RUN = re.compile(r"(?<!\S)(?:[^\W\d_][ \t]){2,}[^\W\d_](?!\S)")
+# A number with letters that look like digits inside it: "1O0", "l00", "2,O".
+NUMBER_CONFUSION = re.compile(r"^(?=.*\d)(?=.*[OoIl])[\dOoIl]+(?:[.,][\dOoIl]+)*$")
+# A word with a 0 or 1 between letters: "creatin1na", "c0lesterol".
+WORD_CONFUSION = re.compile(r"[^\W\d_][01][^\W\d_]")
+
+
+def fold(text):
+    """Lower case without accents: CLINICA matches clínica (OS-02)."""
+    decomposed = unicodedata.normalize("NFD", text.casefold())
+    return unicodedata.normalize("NFC", "".join(c for c in decomposed if not unicodedata.combining(c)))
+
+
+# --- Term lists ----------------------------------------------------------------
+
+TERM_CLASSES = ("analyte", "unit", "other")
+
+
+@dataclass
+class Lexicon:
+    analytes: list = field(default_factory=list)   # folded terms, may hold spaces
+    units: list = field(default_factory=list)
+    words: set = field(default_factory=set)        # folded single words of every term
+    codes: set = field(default_factory=set)        # folded terms that mix letters and digits
+
+    def add(self, term_class, term):
+        folded = fold(term.strip())
+        if not folded:
+            return
+        if term_class == "analyte":
+            self.analytes.append(folded)
+        elif term_class == "unit":
+            self.units.append(folded)
+        for word in LETTER_RUN.findall(folded):
+            self.words.add(word)
+        for token in folded.split():
+            if re.search(r"\d", token) and re.search(r"[^\W\d_]", token):
+                self.codes.add(token)
+
+    @property
+    def empty(self):
+        return not (self.analytes or self.units or self.words)
+
+
+def parse_lexicon(lines):
+    """Parse a private term list: 'class<TAB>term' per line, # for comments."""
+    lexicon = Lexicon()
+    for number, raw in enumerate(lines, 1):
+        line = raw.rstrip("\n")
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        term_class, separator, term = line.partition("\t")
+        term_class = term_class.strip().lower()
+        if not separator or term_class not in TERM_CLASSES or not term.strip():
+            raise ConfigError(f"term list line {number}: expected 'analyte|unit|other<TAB>term'")
+        lexicon.add(term_class, term)
+    return lexicon
+
+
+def term_pattern(terms):
+    """One regex that finds any of the folded terms as whole words."""
+    if not terms:
+        return None
+    alternatives = sorted({re.escape(t) for t in terms}, key=len, reverse=True)
+    return re.compile(r"(?<![^\W_])(?:" + "|".join(alternatives) + r")(?![^\W_])")
+
+
+# --- Signals (OS-02) -------------------------------------------------------------
+
+
+@dataclass
+class Signals:
+    density: float = 0.0
+    words: float = 0.0
+    noise: float = 0.0
+    noise_parts: dict = field(default_factory=lambda: dict.fromkeys(NOISE_PARTS, 0.0))
+    structure: float = None      # lab only
+    text_layer: float = None     # born_digital only
+    raw: dict = field(default_factory=dict)
+
+
+def non_space(text):
+    return sum(1 for c in text if not c.isspace())
+
+
+def density_signal(text, pages):
+    pages = pages if isinstance(pages, int) and pages > 0 else 1
+    raw = non_space(text) / pages
+    return min(1.0, raw / DENSITY_FULL), raw
+
+
+def candidate_words(text):
+    """Folded words of three or more letters."""
+    return [fold(w) for w in LETTER_RUN.findall(text) if len(w) >= 3]
+
+
+def words_signal(text, known, lexicon=None):
+    words = candidate_words(text)
+    if not words:
+        return 0.0, 0.0
+    extra = lexicon.words if lexicon else set()
+    recognized = sum(1 for w in words if w in known or w in extra)
+    raw = recognized / len(words)
+    return min(1.0, raw / WORDS_FULL), raw
+
+
+def is_symbol_noise(char):
+    if char.isspace() or char.isalnum() or char in ORDINARY_SYMBOLS:
+        return False
+    category = unicodedata.category(char)
+    return category[0] in "SPC" or char == "�"
+
+
+def noise_signal(text, lexicon=None):
+    """Share of non-space characters affected by each kind of noise."""
+    total = non_space(text)
+    if total == 0:
+        return 0.0, dict.fromkeys(NOISE_PARTS, 0.0)
+    symbols = sum(1 for c in text if is_symbol_noise(c))
+    split = sum(non_space(m.group(0)) for m in SPLIT_RUN.finditer(text))
+    codes = GENERIC_CODES | (lexicon.codes if lexicon else set())
+    confusion = 0
+    for token in TOKEN.findall(text):
+        core = token.strip(".,;:()[]{}\"'«»“”")
+        if not core or fold(core) in codes:
+            continue
+        if NUMBER_CONFUSION.match(core) or WORD_CONFUSION.search(core):
+            confusion += len(core)
+    parts = {"symbols": symbols / total, "split": split / total, "confusion": confusion / total}
+    raw = sum(parts.values())
+    return min(1.0, raw / NOISE_FULL), parts
+
+
+def structure_signal(text, lexicon):
+    """Complete analyte lines over analyte lines; 0 without analyte lines."""
+    analytes = term_pattern(lexicon.analytes) if lexicon else None
+    units = term_pattern(lexicon.units) if lexicon else None
+    if analytes is None:
+        return 0.0, (0, 0)
+    lines = complete = 0
+    for line in text.splitlines():
+        folded = fold(line)
+        if not analytes.search(folded):
+            continue
+        lines += 1
+        has_range = bool(RANGE.search(folded))
+        without_range = RANGE.sub(" ", folded)
+        has_number = bool(NUMBER.search(without_range))
+        has_unit = bool(units and units.search(folded))
+        if has_number and has_unit and has_range:
+            complete += 1
+    return (complete / lines if lines else 0.0), (complete, lines)
+
+
+def trigrams(text):
+    text = " ".join(text.casefold().split())
+    return Counter(text[i:i + 3] for i in range(max(0, len(text) - 2)))
+
+
+def text_layer_similarity(content, layer):
+    """Share of the PDF text layer found in the content: character trigram containment.
+
+    Both texts are compared after collapsing whitespace and ignoring case. The
+    measure is how many of the layer's character trigrams also appear in the
+    content, so a scan whose OCR adds text to a small text layer is not
+    penalized, while content that lost or garbled the layer's own text is.
+    Linear in the text length, unlike an edit distance.
+    """
+    a, b = trigrams(content), trigrams(layer)
+    total = sum(b.values())
+    if total == 0:
+        return 1.0
+    return sum((a & b).values()) / total
+
+
+# --- Score, colour and reason (OS-03 to OS-05) --------------------------------------
+
+
+@dataclass
+class Result:
+    score: int = None            # None when unscored
+    colour: str = "unscored"
+    reason: str = ""
+    points: dict = field(default_factory=dict)
+    signals: Signals = None
+
+
+def round_half_up(value):
+    return int(math.floor(value + 0.5))
+
+
+def colour_for(score):
+    if score is None:
+        return "unscored"
+    if score >= GREEN_FROM:
+        return "green"
+    if score >= YELLOW_FROM:
+        return "yellow"
+    return "red"
+
+
+def score_document(content, pages, kind, source, known, lexicon=None, text_layer=None):
+    """Score one document. text_layer is the PDF's own text for born_digital."""
+    if not content or not content.strip():
+        # Empty content: 0, red, density, whatever the kind and source (OS-02).
+        return Result(score=0, colour="red", reason="density",
+                      points={"density": 100.0}, signals=Signals())
+
+    signals = Signals()
+    signals.density, signals.raw["density"] = density_signal(content, pages)
+    signals.words, signals.raw["words"] = words_signal(content, known, lexicon)
+    signals.noise, signals.noise_parts = noise_signal(content, lexicon)
+    if kind == "lab":
+        signals.structure, signals.raw["structure"] = structure_signal(content, lexicon)
+    if source == "born_digital" and text_layer is not None:
+        signals.text_layer = text_layer_similarity(content, text_layer)
+    return combine(signals, kind)
+
+
+def combine(signals, kind):
+    """Score, colour and reason from the signals (OS-03 to OS-05)."""
+    weights = WEIGHTS_LAB if kind == "lab" else WEIGHTS_OTHER
+    points = {
+        "density": weights["density"] * 100 * (1 - signals.density),
+        "words": weights["words"] * 100 * (1 - signals.words),
+        "noise": weights["noise"] * 100 * signals.noise,
+    }
+    if kind == "lab":
+        points["structure"] = weights["structure"] * 100 * (1 - (signals.structure or 0.0))
+    score = 100 - sum(points.values())
+    if signals.text_layer is not None:
+        capped = min(score, 100 * signals.text_layer)
+        if capped < score:
+            points["text_layer"] = score - capped
+            score = capped
+
+    rounded = round_half_up(score)
+    return Result(score=rounded, colour=colour_for(rounded), reason=pick_reason(points, signals.noise_parts),
+                  points=points, signals=signals)
+
+
+def pick_reason(points, noise_parts):
+    best = max(REASON_TIE_ORDER, key=lambda name: (round(points.get(name, 0.0), 9),
+                                                    -REASON_TIE_ORDER.index(name)))
+    if best != "noise":
+        return best
+    part = max(NOISE_PARTS, key=lambda name: (noise_parts.get(name, 0.0), -NOISE_PARTS.index(name)))
+    return f"noise_{part}"
+
+
+# --- Baseline and change (OS-17 to OS-19) ----------------------------------------------
+
+
+def change_for(baseline, colour):
+    if not baseline or colour == "unscored" or baseline.get("version") != SCORE_VERSION:
+        return "not_comparable"
+    before, after = COLOUR_RANK[baseline["colour"]], COLOUR_RANK[colour]
+    return "improved" if after > before else "worse" if after < before else "same"
+
+
+def update_baselines(baselines, scored, now):
+    """Add a baseline for documents scored for the first time; never overwrite."""
+    added = 0
+    for document_id, result in scored.items():
+        key = str(document_id)
+        if key in baselines or result.score is None:
+            continue
+        baselines[key] = {"score": result.score, "colour": result.colour,
+                          "version": SCORE_VERSION, "at": now, "set_by": "first run"}
+        added += 1
+    return added
+
+
+# --- Metrics (OS-23, OS-24) ------------------------------------------------------------
+
+METRIC_PREFIX = "homelab07_paperless_ocr_score_"
+ALLOWED_LABELS = {
+    "document_id": None,   # numeric, checked separately
+    "scope": set(SCOPES),
+    "kind": set(KINDS),
+    "series": {"baseline", "current"},
+    "colour": set(COLOURS),
+    "change": set(CHANGES),
+    "reason": set(REASONS),
+}
+METRIC_LINE = re.compile(r"^(?P<name>[a-zA-Z_:][a-zA-Z0-9_:]*)(?:\{(?P<labels>[^}]*)\})? -?[0-9]+(?:\.[0-9]+)?$")
+LABEL = re.compile(r'^(?P<key>[a-z_]+)="(?P<value>[^"\\]*)"$')
+
+
+class LabelError(ValueError):
+    pass
+
+
+def validate_metrics(text):
+    """Fail on any label or value outside the OS-23 contract."""
+    for line in text.splitlines():
+        if not line or line.startswith("#"):
+            continue
+        match = METRIC_LINE.match(line)
+        if not match or not match.group("name").startswith(METRIC_PREFIX):
+            raise LabelError(f"unexpected metric line: {line.split('{')[0][:80]}")
+        labels = match.group("labels")
+        if not labels:
+            continue
+        keys = []
+        for pair in labels.split(","):
+            label = LABEL.match(pair)
+            if not label:
+                raise LabelError("malformed label")
+            key, value = label.group("key"), label.group("value")
+            keys.append(key)
+            if key not in ALLOWED_LABELS:
+                raise LabelError(f"label {key!r} is not allowed")
+            if key == "document_id":
+                if not value.isdigit():
+                    raise LabelError("document_id must be numeric")
+            elif value not in ALLOWED_LABELS[key]:
+                raise LabelError(f"value of {key!r} is not allowed")
+        if "document_id" in keys and not match.group("name").startswith(METRIC_PREFIX + "document_"):
+            raise LabelError("document_id is only allowed on per-document metrics")
+
+
+def render_metrics(documents, results, baselines, changes):
+    """documents: id -> (scope, kind). Counts for every scope, so zeros show."""
+    lines = []
+
+    def metric(name, help_text, samples):
+        lines.append(f"# HELP {METRIC_PREFIX}{name} {help_text}")
+        lines.append(f"# TYPE {METRIC_PREFIX}{name} gauge")
+        for labels, value in samples:
+            rendered = ",".join(f'{k}="{v}"' for k, v in labels)
+            lines.append(f"{METRIC_PREFIX}{name}{{{rendered}}} {value}" if rendered
+                         else f"{METRIC_PREFIX}{name} {value}")
+
+    by_colour = Counter()
+    by_change = Counter()
+    by_reason = Counter()
+    for document_id, (scope, _kind) in documents.items():
+        result = results[document_id]
+        baseline = baselines.get(str(document_id))
+        by_colour[(scope, "current", result.colour)] += 1
+        by_colour[(scope, "baseline", baseline["colour"] if baseline else "unscored")] += 1
+        by_change[(scope, changes[document_id])] += 1
+        if result.colour in ("yellow", "red"):
+            by_reason[(scope, result.reason)] += 1
+
+    metric("version", "Version of the reading score weights and cut-offs.", [((), SCORE_VERSION)])
+    metric("documents", "Documents per scope, series and colour.",
+           [((("scope", s), ("series", series), ("colour", c)), by_colour[(s, series, c)])
+            for s in SCOPES for series in ("baseline", "current") for c in COLOURS])
+    metric("change_documents", "Documents per scope and change against the baseline.",
+           [((("scope", s), ("change", c)), by_change[(s, c)]) for s in SCOPES for c in CHANGES])
+    metric("reason_documents", "Yellow and red documents per scope and reason.",
+           [((("scope", s), ("reason", r)), by_reason[(s, r)]) for s in SCOPES for r in REASONS])
+
+    scores, info = [], []
+    for document_id in sorted(documents):
+        scope, kind = documents[document_id]
+        result, change = results[document_id], changes[document_id]
+        if result.colour not in ("yellow", "red") and change not in ("improved", "worse"):
+            continue
+        base = (("document_id", str(document_id)), ("scope", scope), ("kind", kind))
+        baseline = baselines.get(str(document_id))
+        if result.score is not None:
+            scores.append((base + (("series", "current"),), result.score))
+        if baseline:
+            scores.append((base + (("series", "baseline"),), baseline["score"]))
+        labels = base + (("colour", result.colour), ("change", change))
+        if result.reason:
+            labels += (("reason", result.reason),)
+        info.append((labels, 1))
+    metric("document_score", "Score of a document to act on, current and baseline.", scores)
+    metric("document_info", "Colour, change and reason of a document to act on.", info)
+
+    text = "\n".join(lines) + "\n"
+    validate_metrics(text)
+    return text
+
+
+# --- Configuration ---------------------------------------------------------------------
+
+
+class ConfigError(Exception):
+    pass
+
+
+def json_map(name, values, required=True):
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        if not required:
+            return {}
+        raise ConfigError(f"{name} is required")
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as error:
+        raise ConfigError(f"{name} is not valid JSON") from error
+    if not isinstance(data, dict):
+        raise ConfigError(f"{name} must be a JSON object")
+    result = {}
+    for key, value in data.items():
+        if not str(key).isdigit() or value not in values:
+            raise ConfigError(f"{name}: keys must be numeric IDs and values one of {', '.join(values)}")
+        result[int(key)] = value
+    return result
+
+
+def config_root():
+    return os.environ.get("OCR_SCORE_CONFIG", "/config")
+
+
+def load_lexicons():
+    """Term lists per scope; medical and quotations are required (OS-06)."""
+    lexicons = {}
+    for scope in ("medical", "quotations"):
+        path = os.path.join(config_root(), f"lexicon-{scope}.tsv")
+        try:
+            with open(path, encoding="utf-8") as handle:
+                lexicon = parse_lexicon(handle)
+        except FileNotFoundError as error:
+            raise ConfigError(f"term list for {scope} is missing") from error
+        if lexicon.empty:
+            raise ConfigError(f"term list for {scope} is empty")
+        lexicons[scope] = lexicon
+    return lexicons
+
+
+def load_verified_sample():
+    path = os.path.join(config_root(), "verified-sample.txt")
+    try:
+        with open(path, encoding="utf-8") as handle:
+            lines = [line.split("#")[0].strip() for line in handle]
+    except FileNotFoundError:
+        return set()
+    if any(line and not line.isdigit() for line in lines):
+        raise ConfigError("verified-sample.txt must hold one numeric document ID per line")
+    return {int(line) for line in lines if line}
+
+
+def load_known_words(candidates):
+    """The subset of candidate words found in the general word list.
+
+    The list is streamed once, so memory follows the documents' vocabulary,
+    not the size of the dictionaries.
+    """
+    path = os.environ.get("OCR_SCORE_WORDS", "/usr/share/ocr-score/words.txt")
+    known = set()
+    try:
+        with open(path, encoding="utf-8") as handle:
+            for line in handle:
+                word = line.rstrip("\n")
+                if word in candidates:
+                    known.add(word)
+    except FileNotFoundError as error:
+        raise ConfigError("general word list is missing from the image") from error
+    return known
+
+
+# --- Paperless API ---------------------------------------------------------------------
+
+API_VERSION = "10"
+
+
+class ApiError(Exception):
+    def __init__(self, message, status=None):
+        super().__init__(message)
+        self.status = status
+
+
+class Paperless:
+    def __init__(self, base, token, timeout=60):
+        self.base, self.token, self.timeout = base.rstrip("/"), token, timeout
+
+    def _open(self, method, path, body=None, accept="application/json"):
+        data = None if body is None else json.dumps(body).encode()
+        request = urllib.request.Request(f"{self.base}{path}", data=data, method=method, headers={
+            "Authorization": f"Token {self.token}",
+            "Accept": f"{accept}; version={API_VERSION}" if accept == "application/json" else accept,
+            **({"Content-Type": "application/json"} if data is not None else {}),
+        })
+        try:
+            return urllib.request.urlopen(request, timeout=self.timeout)
+        except urllib.error.HTTPError as error:
+            raise ApiError(f"{method} {path.split('?')[0]} returned HTTP {error.code}", error.code) from None
+        except (urllib.error.URLError, TimeoutError, OSError) as error:
+            raise ApiError(f"Paperless is unreachable: {type(error).__name__}") from None
+
+    def request(self, method, path, body=None):
+        with self._open(method, path, body) as response:
+            raw = response.read()
+        return json.loads(raw) if raw else None
+
+    def get(self, path, **query):
+        suffix = ("?" + urllib.parse.urlencode(query)) if query else ""
+        return self.request("GET", path + suffix)
+
+    def post(self, path, body):
+        return self.request("POST", path, body)
+
+    def all_results(self, path, **query):
+        page = 1
+        while True:
+            data = self.get(path, page=page, page_size=100, **query)
+            yield from data.get("results", [])
+            if not data.get("next"):
+                return
+            page += 1
+
+    def download_original(self, document_id, destination, limit):
+        with self._open("GET", f"/api/documents/{document_id}/download/?original=true",
+                        accept="*/*") as response:
+            size = 0
+            with open(destination, "wb") as handle:
+                while chunk := response.read(1 << 16):
+                    size += len(chunk)
+                    if size > limit:
+                        raise ApiError("original file exceeds OCR_SCORE_MAX_ORIGINAL_BYTES")
+                    handle.write(chunk)
+
+
+def paperless_url():
+    return os.environ.get("PAPERLESS_URL", "http://homelab07-paperless-ngx:8000")
+
+
+# --- Scoring run -----------------------------------------------------------------------
+
+DOCUMENT_FIELDS = "id,title,owner,document_type,tags,content,page_count,mime_type"
+
+
+def log(message):
+    print(message, flush=True)
+
+
+def source_for(mime_type, layer):
+    if mime_type == "application/pdf":
+        return "born_digital" if layer is not None and non_space(layer) >= 20 else "scan"
+    if (mime_type or "").startswith("image/"):
+        return "image"
+    return "other_format"
+
+
+def pdf_text_layer(path):
+    """The PDF's own text layer, or None when pdftotext cannot read it."""
+    try:
+        completed = subprocess.run(["pdftotext", "-q", "-enc", "UTF-8", path, "-"],
+                                   capture_output=True, timeout=120, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if completed.returncode != 0:
+        return None
+    return completed.stdout.decode("utf-8", errors="replace")
+
+
+def kind_for(document, kind_map, kind_tag_map):
+    """Kind from a category tag first, then from the document type (OS-01).
+
+    When tags of several kinds are present, the order of KINDS decides.
+    """
+    tagged = {kind_tag_map[t] for t in document.get("tags") or [] if t in kind_tag_map}
+    for kind in KINDS:
+        if kind in tagged:
+            return kind
+    return kind_map.get(document.get("document_type"), "other")
+
+
+def scope_for(owner, scope_map):
+    if owner is None:
+        return "unowned"
+    return scope_map.get(owner, "other")
+
+
+@dataclass
+class Row:
+    document_id: int
+    title: str
+    scope: str
+    kind: str
+    source: str
+    result: Result
+    change: str = "not_comparable"
+
+
+def score_all(api, scope_map, kind_map, kind_tag_map, lexicons, workdir, max_original):
+    """Read every visible document and score it. Returns rows by document ID."""
+    documents = list(api.all_results("/api/documents/", fields=DOCUMENT_FIELDS, ordering="id"))
+    vocabulary = set()
+    for document in documents:
+        vocabulary.update(candidate_words(document.get("content") or ""))
+    known = load_known_words(vocabulary)
+    del vocabulary
+
+    rows = {}
+    for document in documents:
+        document_id = document["id"]
+        scope = scope_for(document.get("owner"), scope_map)
+        kind = kind_for(document, kind_map, kind_tag_map)
+        content = document.get("content")
+        mime_type = document.get("mime_type") or ""
+        layer, source, readable = None, "other_format", content is not None
+        if mime_type == "application/pdf":
+            path = os.path.join(workdir, f"{document_id}.pdf")
+            try:
+                api.download_original(document_id, path, max_original)
+                layer = pdf_text_layer(path)
+            except ApiError:
+                readable = False
+            finally:
+                if os.path.exists(path):
+                    os.unlink(path)
+        source = source_for(mime_type, layer)
+        if not readable:
+            result = Result()
+        else:
+            result = score_document(content, document.get("page_count"), kind, source, known,
+                                    lexicons.get(scope), layer if source == "born_digital" else None)
+        rows[document_id] = Row(document_id, document.get("title") or "", scope, kind, source, result)
+        document["content"] = None
+        layer = None
+    return rows
+
+
+# --- Private report (OS-20 to OS-22) -------------------------------------------------------
+
+REPORT_PREFIX = "ocr-score-"
+REPORTS_KEPT = 30
+
+
+def report_sort_key(row):
+    score = row.result.score
+    return (-1 if score is None else score, row.document_id)
+
+
+def write_report(root, rows, baselines, verified, stamp):
+    path = os.path.join(root, "reports", f"{REPORT_PREFIX}{stamp}.csv")
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    temporary = path + ".tmp"
+    with open(temporary, "w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["document_id", "title", "scope", "kind", "source",
+                         "baseline_score", "baseline_colour", "current_score", "current_colour",
+                         "change", "reason", "verified", "density", "words",
+                         "noise_symbols", "noise_split", "noise_confusion", "structure", "text_layer"])
+        for row in sorted(rows.values(), key=report_sort_key):
+            baseline = baselines.get(str(row.document_id)) or {}
+            signals = row.result.signals
+            parts = signals.noise_parts if signals else {}
+
+            def number(value):
+                return "" if value is None else f"{value:.3f}"
+            writer.writerow([
+                row.document_id, row.title, row.scope, row.kind, row.source,
+                baseline.get("score", ""), baseline.get("colour", ""),
+                "" if row.result.score is None else row.result.score, row.result.colour,
+                row.change, row.result.reason, "yes" if row.document_id in verified else "",
+                number(signals.density if signals else None), number(signals.words if signals else None),
+                number(parts.get("symbols")), number(parts.get("split")), number(parts.get("confusion")),
+                number(signals.structure if signals else None), number(signals.text_layer if signals else None),
+            ])
+    os.replace(temporary, path)
+    reports = sorted(name for name in os.listdir(os.path.dirname(path))
+                     if name.startswith(REPORT_PREFIX) and name.endswith(".csv"))
+    for name in reports[:-REPORTS_KEPT]:
+        os.unlink(os.path.join(os.path.dirname(path), name))
+    return path
+
+
+def baselines_path(root):
+    return os.path.join(root, "baselines.json")
+
+
+def read_baselines(root):
+    try:
+        with open(baselines_path(root), encoding="utf-8") as handle:
+            data = json.load(handle)
+    except FileNotFoundError:
+        return {}
+    if not isinstance(data, dict):
+        raise ConfigError("baselines.json is not a JSON object")
+    return data
+
+
+def write_json_atomic(path, data):
+    temporary = f"{path}.tmp"
+    with open(temporary, "w", encoding="utf-8") as handle:
+        json.dump(data, handle, indent=1, sort_keys=True)
+        handle.write("\n")
+    os.replace(temporary, path)
+
+
+def write_text_atomic(directory, name, text, mode=0o644):
+    descriptor, temporary = tempfile.mkstemp(prefix=f".{name}.", dir=directory)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.chmod(temporary, mode)
+        os.replace(temporary, os.path.join(directory, name))
+    except BaseException:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+        raise
+
+
+METRICS_FILE = "paperless_ocr_score_documents.prom"
+
+
+def command_score():
+    started = time.time()
+    scope_map = json_map("OCR_SCORE_SCOPE_MAP", ("medical", "quotations", "other"))
+    kind_map = json_map("OCR_SCORE_KIND_MAP", KINDS)
+    kind_tag_map = json_map("OCR_SCORE_KIND_TAG_MAP", KINDS, required=False)
+    lexicons = load_lexicons()
+    verified = load_verified_sample()
+    report_root = os.environ.get("OCR_SCORE_REPORTS", "/reports")
+    metrics_root = os.environ.get("OCR_SCORE_METRICS", "/metrics")
+    token = os.environ.get("PAPERLESS_OCR_SCORE_TOKEN", "")
+    if not token:
+        raise ConfigError("PAPERLESS_OCR_SCORE_TOKEN is required")
+    baselines = read_baselines(report_root)
+
+    api = Paperless(paperless_url(), token)
+    workdir = os.environ.get("OCR_SCORE_TMP", "/tmp")
+    max_original = int(os.environ.get("OCR_SCORE_MAX_ORIGINAL_BYTES", str(100 << 20)))
+    rows = score_all(api, scope_map, kind_map, kind_tag_map, lexicons, workdir, max_original)
+
+    # Change is measured against the baseline as it was before this run.
+    for row in rows.values():
+        row.change = change_for(baselines.get(str(row.document_id)), row.result.colour)
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    added = update_baselines(baselines, {r.document_id: r.result for r in rows.values()}, now)
+    for row in rows.values():
+        if baselines.get(str(row.document_id), {}).get("at") == now:
+            row.change = "same"
+
+    metrics = render_metrics({r.document_id: (r.scope, r.kind) for r in rows.values()},
+                             {r.document_id: r.result for r in rows.values()}, baselines,
+                             {r.document_id: r.change for r in rows.values()})
+    # Everything is computed before the first write: a failure leaves the last
+    # report, the baselines and the metrics untouched (OS-16).
+    write_json_atomic(baselines_path(report_root), baselines)
+    report = write_report(report_root, rows, baselines, verified, now.replace(":", "").replace("-", ""))
+    write_text_atomic(metrics_root, METRICS_FILE, metrics)
+
+    colours = Counter(r.result.colour for r in rows.values())
+    log(f"Scored {len(rows) - colours['unscored']} documents, {colours['unscored']} unscored "
+        f"(green {colours['green']}, yellow {colours['yellow']}, red {colours['red']}); "
+        f"{added} new baselines; score version {SCORE_VERSION}; "
+        f"report {os.path.basename(report)}; {time.time() - started:.0f} s")
+    return 0
+
+
+def command_baseline_reset(arguments):
+    """Set the baseline of the given documents again from the last report."""
+    if len(arguments) < 2:
+        raise ConfigError("usage: baseline-reset <operator> <document-id>...")
+    operator, ids = arguments[0], arguments[1:]
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", operator) or not all(i.isdigit() for i in ids):
+        raise ConfigError("operator must be a user name and document IDs numeric")
+    root = os.environ.get("OCR_SCORE_REPORTS", "/reports")
+    baselines = read_baselines(root)
+    reports_dir = os.path.join(root, "reports")
+    reports = sorted(n for n in os.listdir(reports_dir) if n.startswith(REPORT_PREFIX) and n.endswith(".csv")) \
+        if os.path.isdir(reports_dir) else []
+    if not reports:
+        raise ConfigError("no report yet: run score first")
+    with open(os.path.join(reports_dir, reports[-1]), encoding="utf-8", newline="") as handle:
+        current = {row["document_id"]: row for row in csv.DictReader(handle)}
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    for document_id in ids:
+        row = current.get(document_id)
+        if not row or not row["current_score"]:
+            raise ConfigError(f"document {document_id} has no current score in the last report")
+        baselines[document_id] = {"score": int(row["current_score"]), "colour": row["current_colour"],
+                                  "version": SCORE_VERSION, "at": now, "set_by": f"reset by {operator}"}
+    write_json_atomic(baselines_path(root), baselines)
+    log(f"Baseline set again for {len(ids)} documents by {operator} at {now}; "
+        "the change shows from the next run.")
+    return 0
+
+
+# --- Access (OS-10, OS-11) -----------------------------------------------------------------
+
+ACCOUNT_PERMISSIONS = ["view_document"]
+WORKFLOW_NAME = "OCR score: view on every document"
+TRIGGER_DOCUMENT_ADDED = 2
+ACTION_ASSIGNMENT = 1
+ALL_SOURCES = [1, 2, 3, 4]  # consume folder, API upload, mail, web UI
+
+
+def workflow_ok(workflow, account_id):
+    triggers, actions = workflow.get("triggers") or [], workflow.get("actions") or []
+    trigger_ok = (len(triggers) == 1 and triggers[0].get("type") == TRIGGER_DOCUMENT_ADDED
+                  and sorted(triggers[0].get("sources") or []) == ALL_SOURCES
+                  and not triggers[0].get("filter_has_tags")
+                  and not triggers[0].get("filter_filename")
+                  and not triggers[0].get("filter_path"))
+    action = actions[0] if len(actions) == 1 else {}
+    assigned = {k: v for k, v in action.items()
+                if k.startswith("assign_") and v not in (None, "", [], {}, False)}
+    return (bool(workflow.get("enabled")) and trigger_ok and action.get("type") == ACTION_ASSIGNMENT
+            and assigned == {"assign_view_users": [account_id]})
+
+
+def command_access_init():
+    username = os.environ.get("OCR_SCORE_USERNAME", "").strip()
+    if not username:
+        raise ConfigError("OCR_SCORE_USERNAME is required")
+    os.environ.pop("PAPERLESS_OCR_SCORE_TOKEN", None)
+    prompt = "Temporary Paperless administrator token: "
+    token = getpass.getpass(prompt) if sys.stdin.isatty() else sys.stdin.readline().strip()
+    if not token:
+        raise ConfigError("An administrator token is required on stdin")
+    api = Paperless(paperless_url(), token)
+
+    # Everything is verified before the first write.
+    account = next((u for u in api.all_results("/api/users/") if u.get("username") == username), None)
+    workflow = next((w for w in api.all_results("/api/workflows/") if w.get("name") == WORKFLOW_NAME), None)
+    if workflow and not (account and workflow_ok(workflow, account["id"])):
+        raise ConfigError(f"Workflow {WORKFLOW_NAME!r} differs from the Sprint 023 contract; "
+                          "delete it in Paperless and run access-init again")
+
+    reach = {"is_staff": False, "is_superuser": False, "groups": [], "user_permissions": ACCOUNT_PERMISSIONS}
+    if account:
+        api.request("PATCH", f"/api/users/{account['id']}/", reach)
+        log("reconciled the scoring account: view_document only, no group, not staff")
+    else:
+        account = api.post("/api/users/", {"username": username, "is_active": True,
+                                           # Random and never stored: the account uses a token only.
+                                           "password": secrets.token_urlsafe(48), **reach})
+        log("created the scoring account; create its token in /admin/ → Auth tokens")
+    account_id = account["id"]
+
+    missing = [d["id"] for d in api.all_results("/api/documents/", full_perms="true", fields="id,permissions")
+               if account_id not in ((d.get("permissions") or {}).get("view") or {}).get("users", [])]
+    for start in range(0, len(missing), 100):
+        api.post("/api/documents/bulk_edit/", {
+            "documents": missing[start:start + 100],
+            "method": "set_permissions",
+            "parameters": {"set_permissions": {"view": {"users": [account_id], "groups": []},
+                                               "change": {"users": [], "groups": []}},
+                           "merge": True},
+        })
+    log(f"added view on {len(missing)} documents (merged with existing permissions); "
+        "Paperless applies it in the background")
+
+    if workflow:
+        log(f"verified workflow {WORKFLOW_NAME}")
+    else:
+        api.post("/api/workflows/", {
+            "name": WORKFLOW_NAME, "order": 100, "enabled": True,
+            "triggers": [{"type": TRIGGER_DOCUMENT_ADDED, "sources": ALL_SOURCES}],
+            "actions": [{"type": ACTION_ASSIGNMENT, "assign_view_users": [account_id]}],
+        })
+        log(f"created workflow {WORKFLOW_NAME}")
+    log("Scoring access ready. Run access-init again to confirm nothing is left to add, "
+        "then revoke the temporary administrator token.")
+    return 0
+
+
+def command_build_words(paths):
+    """Fold unmunch output into one sorted list of words of 3 or more letters."""
+    words = set()
+    for path in paths:
+        with open(path, encoding="utf-8", errors="strict") as handle:
+            for line in handle:
+                word = fold(line.split("/")[0].strip())
+                if len(word) >= 3 and word.isalpha():
+                    words.add(word)
+    sys.stdout.write("".join(f"{w}\n" for w in sorted(words)))
+    return 0
+
+
+def command_check():
+    json_map("OCR_SCORE_SCOPE_MAP", ("medical", "quotations", "other"))
+    json_map("OCR_SCORE_KIND_MAP", KINDS)
+    json_map("OCR_SCORE_KIND_TAG_MAP", KINDS, required=False)
+    load_lexicons()
+    load_verified_sample()
+    load_known_words({"clinica"})
+    log("Configuration valid.")
+    return 0
+
+
+def main(argv):
+    os.umask(0o077)
+    command = argv[1] if len(argv) > 1 else "score"
+    commands = {
+        "score": command_score,
+        "access-init": command_access_init,
+        "check": command_check,
+    }
+    try:
+        if command == "baseline-reset":
+            return command_baseline_reset(argv[2:])
+        if command == "build-words":
+            return command_build_words(argv[2:])
+        if command not in commands:
+            log(__doc__)
+            return 2
+        return commands[command]()
+    except ConfigError as error:
+        log(f"Configuration error: {error}")
+        return 3
+    except ApiError as error:
+        log(f"Paperless error: {error}")
+        return 75
+    except LabelError as error:
+        log(f"Metric label check failed (OS-23): {error}")
+        return 4
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

@@ -57,6 +57,20 @@
 
 ### Added
 
+- Score how well Paperless-ngx reads every document (Sprint 023): a daily
+  batch job, `paperless-ocr-score`, gives each document a score from 0 to
+  100, a traffic-light colour and a reason, from density, recognizable words,
+  noise, lab structure and the PDF's own text layer, without AI and without
+  writing to Paperless. The first score of each document is kept as its
+  local OCR baseline. A private report lists every document; the
+  **Paperless OCR Quality** dashboard shows counts and the numbers of the
+  documents to act on, with links that open them in Paperless. The job uses
+  a view-only account reconciled by `access-init`, with its own
+  `paperless-access-check.sh ocr-score` profile, and reports its status on
+  **Operations** and through the batch failure and staleness alerts.
+- Render Grafana dashboards that hold a private value from templates at
+  start (`grafana/dashboard-templates/`, `GRAFANA_PAPERLESS_URL`); the
+  dashboard provider reads one tmpfs folder that links the static dashboards.
 - Review the date of archived exams after every medical sync: an exam whose
   month or year differs from the sample date in its report is logged, counted
   and raises a Grafana alert; ids accepted by the owner are excluded

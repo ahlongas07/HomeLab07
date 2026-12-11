@@ -39,6 +39,9 @@ services/observability/
 ├── compose.yaml
 ├── alloy/
 ├── grafana/
+│   ├── dashboards/            # static dashboards
+│   ├── dashboard-templates/   # dashboards that hold a private value
+│   └── provisioning/
 ├── loki/
 ├── prometheus/
 └── systemd/
@@ -89,6 +92,23 @@ chmod 600 /private/path/probe-targets.yaml /private/path/storage-metrics.tsv
 
 Replace all example endpoints, paths, aliases, image references and credentials
 privately. Storage aliases must reveal neither share names nor device identity.
+
+### Dashboards with a private value
+
+Grafana does not substitute environment values inside dashboard files. The
+dashboard provider therefore reads `/tmp/homelab07-dashboards`, a tmpfs folder
+that the Grafana entrypoint in `compose.yaml` assembles on every start:
+
+- links to every file in `grafana/dashboards/`, so edits to those dashboards
+  still load within a minute without a restart; a new static dashboard needs
+  a Grafana restart;
+- every file in `grafana/dashboard-templates/`, with its placeholders replaced
+  from the private environment.
+
+`GRAFANA_PAPERLESS_URL` holds the public Paperless origin (scheme and host,
+no path) used by the **Open in Paperless** links of **Paperless OCR Quality**
+(Sprint 023). Grafana does not start when it is missing or not an `https://`
+origin. The links only open Paperless; the viewer still signs in there.
 
 ## Deployment
 
@@ -175,6 +195,8 @@ Historical metrics and logs are not a restore requirement.
   points into the persistent data directory, so Grafana installs and updates
   its default plugins (including Elasticsearch and Zipkin) there instead of
   replacing image files. Plugin administration from the UI stays disabled.
+- Dashboard files hold no private value: the Paperless origin is rendered at
+  start from the private environment into a tmpfs folder.
 - Memory and PID limits (Sprint 021): Prometheus, Loki and Grafana `1g`
   each and Alloy `512m`, all with `pids_limit: 128`. The highest resident
   memory in the 14 days before the change was about `170 MiB` for
@@ -183,5 +205,6 @@ Historical metrics and logs are not a restore requirement.
 
 ## Related Sprint
 
-See `sprints/SPRINT-013.md`, `sprints/SPRINT-014.md` and
-`docs/observability/README.md`.
+See `sprints/SPRINT-013.md`, `sprints/SPRINT-014.md`,
+`sprints/SPRINT-023.md` (Paperless OCR Quality dashboard, dashboard
+templates) and `docs/observability/README.md`.

@@ -10,6 +10,8 @@ providers:
     allowUiUpdates: false
     updateIntervalSeconds: 60
     options:
-      path: /var/lib/grafana/dashboards
+      # Assembled at start by the Grafana entrypoint (compose.yaml): links to the
+      # repository dashboards plus the dashboards rendered from templates.
+      path: /tmp/homelab07-dashboards
       foldersFromFilesStructure: false
 

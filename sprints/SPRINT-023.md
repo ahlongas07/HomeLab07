@@ -1,6 +1,6 @@
 # SPRINT-023 — Paperless OCR Reading Score and Dashboard
 
-**Status:** Proposed
+**Status:** In progress
 
 **Classification:** Platform Enhancement
 
@@ -53,9 +53,9 @@ instead of defining its own measure. This Sprint comes before the Spike pilot.
 | Placeholder | Meaning |
 |---|---|
 | `<ocr-score-account>` | The view-only Paperless account used by the scoring job |
-| `<scope-map>` | The private mapping from document owner to scope |
+| `<scope-map>` | The private mapping from document owner ID to scope |
 | `<lexicon-medical>`, `<lexicon-quotations>` | Private term lists per scope: analyte names, units, laboratory terms; shipping and commercial terms |
-| `<kind-map>` | The private mapping from Paperless document type to kind |
+| `<kind-map>` | The private mapping from Paperless document type ID to kind |
 | `<known-bad-report>` | The medical report known to read badly, included in the calibration sample |
 | `<reference-sample>` | The calibration documents and their hand transcriptions |
 | `<paperless-url>` | The public address of Paperless used by the dashboard links |
@@ -281,18 +281,25 @@ though the other signals look healthy.
 ### Access (OS-10 to OS-13)
 
 - **OS-10 View on every document.** `<ocr-score-account>` holds view rights
-  on every document, through object permissions reconciled automatically, so
-  new documents are covered before the next run:
-  - medical documents through `model-init`, like the other medical readers;
-  - quotations through `readers-init`;
-  - any other owner through a mechanism the team defines and documents;
-  - documents without owner are already visible to it.
+  on every document through one mechanism owned by this Sprint's service,
+  so new documents are covered before the next run:
+  - an `access-init` command, run by the owner with a temporary
+    administrator token, reconciles the account and adds view for it to
+    every existing document, merged with the permissions already there;
+  - a workflow, created by `access-init`, gives the account view on every
+    document added, from any source;
+  - `model-init` and `readers-init` are not changed. They empty a reader's
+    groups and share only final quotations, so they cannot give this
+    account its reach. Decided by the owner on 2026-12-11.
 
-  It is not a superuser and holds no change, delete or global right beyond
-  view. A write attempt with its token is refused (403).
+  It is not a superuser, belongs to no group and holds only
+  `view_document`. A write attempt with its token is refused (403).
+  Because it cannot read users or document types, `<scope-map>` and
+  `<kind-map>` map numeric owner and document type IDs.
 - **OS-11 Nothing else.** `<ocr-score-account>` does not hold
   `view_paperlesstask`, and holds no right on users, groups, mail accounts,
-  workflows or settings.
+  workflows, settings, tags, correspondents, document types or custom
+  fields.
 - **OS-12 Access check.** `paperless-access-check.sh` has a profile for
   `<ocr-score-account>`. Its expected result is the opposite of the other
   profiles: it must see every document. The profile fails if the account
@@ -549,8 +556,8 @@ Numbers are illustrative.
 
 Stop and disable the timer, remove the job and its container, remove the
 dashboard and the Operations panel, delete `<ocr-score-account>` and its
-token, and remove it from `model-init`, `readers-init`, any other
-reconciliation and the access check. Paperless data is not affected, because
+token, delete the workflow created by `access-init`, and remove the
+access-check profile. Paperless data is not affected, because
 the job never writes to it. Published metrics expire with Prometheus
 retention. Baselines and reports are kept until SPIKE-004 closes, unless
 the owner decides otherwise, because they cannot be rebuilt once AI has

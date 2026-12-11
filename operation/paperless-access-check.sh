@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 
-# Read-only isolation checks for a Paperless-ngx API token (Sprints 019, 020 and 022).
+# Read-only isolation checks for a Paperless-ngx API token (Sprints 019, 020, 022 and 023).
 #
-# Usage: ./operation/paperless-access-check.sh juanchoai|medical-reader|cotizaciones-lectores
+# Usage: ./operation/paperless-access-check.sh juanchoai|medical-reader|cotizaciones-lectores|ocr-score
+#
+# The ocr-score profile is the opposite of the others: the scoring account
+# must see every document (compared with the database count, read without a
+# token) and nothing else, and a write with its token must be refused.
 #
 # Custom field names are visible to every user with the model permission, so
 # any name outside the private allowlist fails. The allowlist is
@@ -18,9 +22,9 @@ readonly CONTAINER="homelab07-paperless-ngx"
 readonly profile="${1:-}"
 
 case "${profile}" in
-    juanchoai | medical-reader | cotizaciones-lectores) ;;
+    juanchoai | medical-reader | cotizaciones-lectores | ocr-score) ;;
     *)
-        echo "Usage: $0 juanchoai|medical-reader|cotizaciones-lectores" >&2
+        echo "Usage: $0 juanchoai|medical-reader|cotizaciones-lectores|ocr-score" >&2
         exit 2
         ;;
 esac
@@ -45,6 +49,7 @@ CHECK="$(cat <<'PY'
 import json, sys, unicodedata, urllib.error, urllib.request
 
 profile, token = sys.argv[1], sys.stdin.readline().strip()
+database_total = int(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3].isdigit() else None
 nfc = lambda name: unicodedata.normalize("NFC", name).strip()
 allowed = {nfc(line) for line in sys.argv[2].splitlines() if line.strip() and not line.startswith("#")}
 BASE = "http://localhost:8000"
@@ -60,6 +65,16 @@ def get(path, **query):
             return response.status, json.load(response)
     except urllib.error.HTTPError as error:
         return error.code, None
+
+
+def write_status(method, path, body):
+    request = urllib.request.Request(f"{BASE}{path}", data=json.dumps(body).encode(), method=method,
+                                     headers={**HEADERS, "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return response.status
+    except urllib.error.HTTPError as error:
+        return error.code
 
 
 def items(path):
@@ -127,6 +142,23 @@ elif profile == "cotizaciones-lectores":
               "refused" if objects is None else f"{len(objects)} visible, {len(seen - names)} unexpected, {len(names - seen)} missing")
     status, data = get("/api/correspondents/")
     check("MQ-16", "/api/correspondents/ none visible", status == 403 or (status == 200 and data.get("count") == 0), f"HTTP {status}")
+elif profile == "ocr-score":
+    documents = items("/api/documents/")
+    check("OS-12", "every document visible",
+          documents is not None and database_total is not None and len(documents) == database_total,
+          "refused" if documents is None else f"{len(documents)} visible of {database_total}")
+    for path in ("/api/tasks/", "/api/users/", "/api/groups/", "/api/mail_accounts/", "/api/workflows/",
+                 "/api/config/", "/api/tags/", "/api/correspondents/", "/api/document_types/",
+                 "/api/storage_paths/", "/api/custom_fields/"):
+        status, _ = get(path)
+        check("OS-11", f"{path} refused", status == 403, f"HTTP {status}")
+    if documents:
+        # The same title is sent back: if the write were accepted, nothing would change.
+        first = documents[0]
+        status = write_status("PATCH", f"/api/documents/{first['id']}/", {"title": first.get("title")})
+        check("OS-10", "a document write is refused", status == 403, f"HTTP {status}")
+    else:
+        check("OS-10", "a document write is refused", False, "no document to try")
 else:
     tags = items("/api/tags/")
     medical = [t for t in tags or [] if t.get("name") == "medico"]
@@ -149,10 +181,12 @@ for path in ("/api/documents/", "/api/tags/", "/api/correspondents/", "/api/docu
         unowned = sum(1 for o in objects if o.get("owner") is None)
         check("MQ-19", f"{path} nothing without owner", unowned == 0, unowned)
 
-fields = items("/api/custom_fields/")
-unknown = None if fields is None else sum(1 for f in fields if nfc(f.get("name", "")) not in allowed)
-check("MQ-21", "custom field names in the allowlist", fields is not None and unknown == 0,
-      "refused" if fields is None else f"{len(fields)} visible, {unknown} not allowed")
+# The scoring account sees no custom field at all (OS-11, checked above).
+if profile != "ocr-score":
+    fields = items("/api/custom_fields/")
+    unknown = None if fields is None else sum(1 for f in fields if nfc(f.get("name", "")) not in allowed)
+    check("MQ-21", "custom field names in the allowlist", fields is not None and unknown == 0,
+          "refused" if fields is None else f"{len(fields)} visible, {unknown} not allowed")
 
 print(f"{sum(results)}/{len(results)} checks passed")
 sys.exit(0 if all(results) else 1)
@@ -160,8 +194,14 @@ PY
 )"
 readonly CHECK
 
+# Total documents in the database, read without a token: only a number is printed.
+database_total=""
+if [[ "${profile}" == "ocr-score" ]]; then
+    database_total="$(docker exec "${CONTAINER}" sh -c 'cd /usr/src/paperless/src && python3 manage.py shell -c "from documents.models import Document; print(Document.objects.count())" 2>/dev/null' | tail -n 1)"
+fi
+
 status=0
-printf '%s\n' "${token}" | docker exec -i "${CONTAINER}" python3 -c "${CHECK}" "${profile}" "$(<"${ALLOWLIST}")" || status=$?
+printf '%s\n' "${token}" | docker exec -i "${CONTAINER}" python3 -c "${CHECK}" "${profile}" "$(<"${ALLOWLIST}")" "${database_total}" || status=$?
 unset token
 
 if [[ "${status}" -ne 0 ]]; then

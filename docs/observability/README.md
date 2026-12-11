@@ -32,10 +32,13 @@ monitored service.
 2. Treat `Unknown` as insufficient evidence, never as healthy.
 3. Use **Platform Overview** for host and storage detail.
 4. Use **Applications** to compare endpoint behavior and approved proxy logs.
-5. Use **Operations** for backup, security, medical sync and Rockstor
-   freshness.
-6. Follow the linked alert runbook before changing platform state.
-7. Use Rockstor or the owning application for detailed diagnosis.
+5. Use **Operations** for backup, security, medical sync, Paperless OCR score
+   and Rockstor freshness.
+6. Use **Paperless OCR Quality** for how well Paperless reads its documents
+   (Sprint 023). Scores are data quality, not platform health: only the job's
+   own failure or staleness alerts.
+7. Follow the linked alert runbook before changing platform state.
+8. Use Rockstor or the owning application for detailed diagnosis.
 
 ## Metric freshness
 
@@ -54,3 +57,11 @@ Metrics and logs are operational and restricted. They must not contain
 credentials, real storage names, personal identities, filenames or private
 endpoints. Detailed security evidence remains on its dedicated restricted
 share, not in Prometheus or Loki.
+
+The Paperless OCR score is the only producer that publishes a document
+identifier: the numeric Paperless ID of documents currently yellow or red, or
+whose colour changed, with the generic labels `scope`, `kind`, `series`,
+`colour`, `change` and `reason` (SPRINT-023 OS-23). No title, file name,
+owner, correspondent, tag, category, date or content is published; the job
+refuses to write a metric file with any other label or value. The document
+title is seen only after signing in to Paperless.
