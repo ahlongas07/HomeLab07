@@ -1,6 +1,6 @@
 services:
   paperless-ngx:
-    image: ghcr.io/paperless-ngx/paperless-ngx:3.4.1@sha256:1a08d8dfc2b51a08de09652dd86ad4d0c611c362382f944533ad38b73125fbc4
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.0@sha256:1b19c2776eac9188d3ce2dde9795ef97260c190ba8ad5abf77a3f8a74e2125d0
     container_name: homelab07-paperless-ngx
     restart: unless-stopped
     # Starts directly as the Paperless user; the image skips its root-only
@@ -23,6 +23,9 @@ services:
       PAPERLESS_DBPASS: ${PAPERLESS_DB_PASSWORD:?PAPERLESS_DB_PASSWORD is required}
       PAPERLESS_SECRET_KEY: ${PAPERLESS_SECRET_KEY:?PAPERLESS_SECRET_KEY is required}
       PAPERLESS_URL: ${PAPERLESS_URL:?PAPERLESS_URL is required}
+      # Internal clients (syncs, JuanchoAI API) use the container name. Paperless
+      # adds the PAPERLESS_URL host and the loopback names to this list.
+      PAPERLESS_ALLOWED_HOSTS: homelab07-paperless-ngx
       PAPERLESS_TIME_ZONE: ${PAPERLESS_TIME_ZONE:?PAPERLESS_TIME_ZONE is required}
       PAPERLESS_APPS: ${PAPERLESS_APPS:-allauth.socialaccount.providers.openid_connect}
       PAPERLESS_SOCIALACCOUNT_PROVIDERS: ${PAPERLESS_SOCIALACCOUNT_PROVIDERS:-}

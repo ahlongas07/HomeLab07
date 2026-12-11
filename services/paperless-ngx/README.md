@@ -20,7 +20,7 @@ infrastructure.
 
 | Capability | Selection |
 |---|---|
-| Application | `ghcr.io/paperless-ngx/paperless-ngx:3.4.1` pinned by index digest |
+| Application | `ghcr.io/paperless-ngx/paperless-ngx:3.6.0` pinned by index digest |
 | Database | Shared MariaDB 11.4 |
 | Broker | Shared Valkey 8 compatibility PoC |
 | OCR | OCRmyPDF and Tesseract from the official image |
@@ -72,6 +72,7 @@ The baseline preserves the documented archive contract and duplicate policy:
 
 | Setting | Baseline | Reason |
 |---|---|---|
+| `PAPERLESS_ALLOWED_HOSTS` | `homelab07-paperless-ngx` | Host names accepted besides the `PAPERLESS_URL` host and loopback. Internal clients reach Paperless by its container name; since 3.5.0 any other name is answered with `400`. |
 | `PAPERLESS_ARCHIVE_FILE_GENERATION` | `always` | Every document keeps an original and a searchable archive version. |
 | `PAPERLESS_OCR_OUTPUT_TYPE` | `pdf` | Archive files are PDF, not PDF/A. The PDF/A conversion writes some born-digital PDFs with separated letters (`H D L`), and the searchable content is read from that file. Originals are kept unchanged. |
 | `PAPERLESS_CONSUMER_DELETE_DUPLICATES` | `true` | Duplicate documents are rejected, as in Paperless-ngx 2. |

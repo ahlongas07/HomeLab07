@@ -152,6 +152,62 @@ in the private evidence location.
 - [x] `operation/paperless-access-check.sh` passes ISO-02 to ISO-06 (confirmed by the project owner).
 - [x] Owner functional checks confirmed by the project owner: local and Keycloak login.
 
+## Security Update 3.4.1 → 3.6.0 (2026-12-11)
+
+Reviewed on 2026-12-11 after the image review of that day.
+
+| | Current | Target |
+|---|---|---|
+| Tag | `3.4.1` | `3.6.0` (upstream release 2026-12-11) |
+| Index digest | `sha256:1a08d8dfc2b51a08de09652dd86ad4d0c611c362382f944533ad38b73125fbc4` | `sha256:1b19c2776eac9188d3ce2dde9795ef97260c190ba8ad5abf77a3f8a74e2125d0` |
+| amd64 manifest | `sha256:fd6d363d8fd783781775663f4acf9195bc000dfb9f569fddd9cbdd8d656e5605` | `sha256:a83fac5ba504bcb8500279acc8de635fbc18cdbad9b8401084abb7cfe55bfacf` |
+| Debian | 13.7 | 13.8 |
+
+With the pinned scanner and the vulnerability database of 2026-12-11,
+fixable findings move from 13 critical and 391 high to 4 critical and 191
+high: the MariaDB and PostgreSQL clients, `nltk` and Kerberos are fixed; the
+remaining critical findings are in the bundled FFmpeg libraries. 3.4.2 and
+3.5.1 do not remove them.
+
+Changes that affect the platform:
+
+- **Allowed hosts (3.5.0).** With `PAPERLESS_URL` set, Paperless accepts only
+  that host and loopback names; 3.4.1 accepted any host. The syncs and the
+  JuanchoAI API use `homelab07-paperless-ngx` and received `400` until
+  `PAPERLESS_ALLOWED_HOSTS` listed it.
+- **Asynchronous bulk operations (3.5.0).** `bulk_edit` and
+  `bulk_edit_objects` return a task and apply in about a second. The Sprint
+  022 tools still converge: a second run changes nothing.
+- **Database migrations.** Four `documents` migrations, among them the tag
+  tree fields and OCR templates. The migrations cannot be undone in place:
+  rollback restores the pre-upgrade recovery point and the previous commit.
+  The host setting is reverted with the image, because 3.4.1 does not add
+  loopback names to an explicit host list and its health check would fail.
+- The `reprocess` method of `bulk_edit` is deprecated on API version 10 in
+  favor of `/api/documents/reprocess/`; it still works.
+
+Rehearsed on 2026-12-11 on the target host, in a network without Internet
+access, with a dump of the Paperless database in a disposable MariaDB of the
+production image, a copy of the data and media folders and a disposable
+Valkey. Paperless ran with the production URL, time zone and OCR settings and
+answered as `homelab07-paperless-ngx`. Everything was deleted afterwards.
+
+- [x] The four migrations applied without errors in about 45 seconds; no
+      migration is pending.
+- [x] Medical sync: 89 exams recognized, none uploaded, no failure. Quote
+      sync: every quote skipped, no failure.
+- [x] `model-init`, `readers-init` and `paperless-owner-init.sh` only verify;
+      `retag-preview` has nothing to add. After a tag was removed through
+      the API, `retag` added it again and a second preview had nothing to
+      add.
+- [x] `paperless-access-check.sh` passes for `juanchoai` (11/11),
+      `medical-reader` (9/9) and `cotizaciones-lectores` (9/9).
+- [x] Reprocessing a born-digital report keeps all of its words
+      (`PAPERLESS_OCR_OUTPUT_TYPE=pdf`).
+- [x] A file in the consume folder gets the default owner and the category
+      and analyte tags from the content rules.
+- [x] Peak memory 878 MiB of 2 GiB.
+
 ## Decision Gates
 
 - Stop if Valkey produces protocol errors or silently loses documents.

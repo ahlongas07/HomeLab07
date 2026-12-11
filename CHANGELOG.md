@@ -230,6 +230,13 @@
 
 ### Changed
 
+- Update Paperless-ngx from 3.4.1 to 3.6.0 pinned by digest
+  (`sha256:1b19c277…`): fixable findings move from 13 critical and 391 high to
+  4 critical and 191 high (MariaDB and PostgreSQL clients, `nltk`, Kerberos).
+  Set `PAPERLESS_ALLOWED_HOSTS` to the container name, because since 3.5.0
+  Paperless rejects internal clients that use it. Rehearsed on a copy of the
+  data: four database migrations, both syncs, the Sprint 022 tools and the
+  three access-check profiles pass.
 - Update the private Alloy pin from v1.21.3 to v1.22.1
   (`sha256:74a1164f…`, amd64 `sha256:4572ce4d…`): `x/crypto`, `x/net`,
   `klauspost/compress` and Ubuntu `apt` and glibc fixes, 8 high findings with
