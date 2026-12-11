@@ -1,6 +1,6 @@
 # SPRINT-022 — Medical Archive Quality and Paperless Read-Access Hardening
 
-**Status:** Approved 2026-12-07 — implementation in progress
+**Status:** Completed 2026-12-11
 
 **Classification:** Platform Enhancement
 
@@ -311,19 +311,39 @@ script); it must be idempotent and live in the repository.
 
 ## Closure record
 
-Record outcome, sanitized validation summary, deviations and residual work
-here. Residual work expected:
+**Outcome:** completed on 2026-12-11. MQ-01 to MQ-21 are met on the target
+host and every target-host validation step passed, as recorded below:
 
-- the owner's manual review of titles, dates flagged by MQ-05 and multi-exam
-  packages;
+- born-digital exams keep their searchable text, and the six affected reports
+  were reprocessed;
+- eleven dates were corrected, and new exams whose month or year differs
+  from the report raise an alert;
+- every exam except the summary has a category, 25 have the provider as
+  correspondent, and 26 of the 28 laboratory exams have analyte-group tags,
+  all reconciled from private configuration;
+- the quotation readers, the default owner and the custom field names are
+  reconciled and checked by `paperless-access-check.sh` for three profiles;
+- the medical agent verified the result read-only.
+
+**Deviations:**
+
+- archive files are PDF instead of PDF/A (MQ-01 to MQ-04);
+- `sync-medico` views the managed correspondents (MQ-07);
+- the correspondent is the provider, not the clinic that performed the exam
+  (owner decision, 2026-12-10);
+- a created date is accepted when month and year match (owner decision,
+  2026-12-10).
+
+**Residual work defined by this Sprint:**
+
+- the owner's manual review of titles; dates flagged by MQ-05 are reviewed
+  through their alert, and the one multi-exam package found was split;
 - the decision on analyte value fields;
-- starting SPIKE-004.
+- SPIKE-004, whose scope was revised on 2026-12-10 and which has not started.
 
-Detailed private evidence remains in its approved private location. Update
-`specs/medical-records.md`, `specs/quote-archive.md` and the ROADMAP before
-marking this Sprint complete.
+Detailed private evidence remains in its approved private location.
 
-### Text fidelity (MQ-01 to MQ-04) — in progress
+### Text fidelity (MQ-01 to MQ-04)
 
 - Cause found on 2026-12-07, read-only on the target host: no result line is
   missing. Paperless converts each archive file to PDF/A, and for PDFs from
@@ -385,7 +405,7 @@ marking this Sprint complete.
   a default owner.
 - MQ-07: no exam has a correspondent.
 
-### Dates (MQ-05 and MQ-06) — in progress
+### Dates (MQ-05 and MQ-06)
 
 - 2026-12-07: the created date of the 82 exams other than the summary was
   compared with the dates in their content. The project owner reviewed the
@@ -419,7 +439,7 @@ marking this Sprint complete.
   none and published `date_review 0`, which Prometheus reads. Grafana
   provisioned the new alert rule without error.
 
-### Correspondents, tags and document type (MQ-07 to MQ-11) — in progress
+### Correspondents, tags and document type (MQ-07 to MQ-11)
 
 - Starting state, 2026-12-07: 35 of 84 exams (42%) have no category. The match
   rules were entered by hand in Paperless. The laboratory category holds a
@@ -497,7 +517,7 @@ marking this Sprint complete.
   exactly as listed; no category or correspondent was added. The other two
   stay without an analyte tag because no group covers them.
 
-### Quotation readers, default owner and access check (MQ-12 to MQ-21) — in progress
+### Quotation readers, default owner and access check (MQ-12 to MQ-21)
 
 - Implemented: `quote-sync readers-init` (MQ-12 to MQ-14),
   `operation/paperless-owner-init.sh` (MQ-15 and MQ-18), and in

@@ -69,7 +69,8 @@
 - Manage the match rules of medical tags and laboratories from private
   configuration (`SYNC_TAG_RULES`, `SYNC_CORRESPONDENT_RULES`), add the `Resumen`
   document type and add `retag-preview` and `retag`, which add missing
-  categories and laboratories to archived exams (Sprint 022). `sync-medico`
+  categories, laboratories and analyte-group tags to archived exams
+  (Sprint 022). `sync-medico`
   gains `view_correspondent`, without which Paperless never assigned one.
 - Add Sprint 020 Paperless quote sync (`services/paperless-quote-sync`): a
   standard-library container that archives the quote PDFs the JuanchoAI API

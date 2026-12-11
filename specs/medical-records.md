@@ -1,7 +1,8 @@
 # Medical Records Ingestion Capability
 
 **Status:** Implemented and validated on the target host; Sprint 015 closed
-on 2026-11-12; Sprint 019 user isolation validated on 2026-11-05
+on 2026-11-12; Sprint 019 user isolation validated on 2026-11-05; Sprint 022
+archive quality closed on 2026-12-11
 
 ## Required behavior
 
@@ -16,6 +17,22 @@ on 2026-11-12; Sprint 019 user isolation validated on 2026-11-05
   encrypted PDFs without a working password instead of re-uploading.
 - Derive date, title and category tag from the path, removing personal data
   configured privately from titles and masking it in logs.
+- Keep the searchable text of born-digital exams: Paperless-ngx stores archive
+  files as PDF, not PDF/A, whose conversion separated the letters of some
+  reports.
+- Reconcile, with `model-init`, the match rules of category tags,
+  analyte-group tags and providers (correspondents) from private
+  configuration; Paperless applies them to new exams. A regular expression
+  must contain a word boundary, and Paperless accepts at most 256 characters
+  per rule. `retag` adds missing
+  categories, analyte tags and providers to archived exams and never removes
+  or replaces anything. The provider is the entity that provides the exam,
+  not the clinic that performed it.
+- Keep summaries apart with the `Resumen` document type; they get no category
+  or analyte tag.
+- Review the created date of every exam after each run: an exam whose month
+  or year differs from the sample or service date in its report raises an
+  alert, unless the owner accepted its id.
 - Assign every exam to the owner's personal user through a workflow; the
   `sync-medico` service user can create and view exams but never change them.
 - Publish batch metrics used by the platform batch alerts and the Operations
@@ -34,7 +51,10 @@ to view-only rights and use an API token through the public route; their
 data reaches the agent's model provider, an accepted risk. Their view rights
 cover only the contract tags and the exam owner's correspondents and exams;
 `model-init` never shares or reassigns objects of another owner, such as
-JuanchoAI's, and warns about objects without owner (Sprint 019). Re-upload or
+JuanchoAI's, and warns about objects without owner (Sprint 019). No custom
+field name carries health information, and `paperless-access-check.sh` fails
+on a visible field outside the private allowlist or on any object without
+owner (Sprint 022). Re-upload or
 versioning of changed exams, health-application exports and any write access
 for agents are not accepted behavior.
 
@@ -44,8 +64,10 @@ for agents are not accepted behavior.
 - [Recovery matrix](../docs/backup/RECOVERY_MATRIX.md) and
   [disaster recovery](../docs/backup/DISASTER_RECOVERY.md)
 - [Alert runbook](../docs/observability/ALERTS.md#batch-operation-failed-or-stale)
+  and [date review](../docs/observability/ALERTS.md#medical-exam-date-needs-review)
 - [Medical agent access](../docs/security/MEDICAL_AGENT_ACCESS.md)
 - [JuanchoAI access](../docs/security/JUANCHOAI_ACCESS.md) and
   [Paperless permission findings](../docs/security/PAPERLESS_PERMISSIONS.md)
 - [Sprint 015 contract and closure evidence](../sprints/SPRINT-015.md)
 - [Sprint 019 user isolation](../sprints/SPRINT-019.md)
+- [Sprint 022 archive quality and closure evidence](../sprints/SPRINT-022.md)
