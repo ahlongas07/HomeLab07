@@ -5,6 +5,8 @@ Scores how well the text Paperless-ngx holds for each document matches what
 the document says, without AI and without writing to Paperless.
 
 Commands:
+  watch                keep running: score at start, when the documents of
+                       Paperless change, and at least once a day
   score                score every document, update the private report and
                        the metrics; store a baseline for documents scored for
                        the first time
@@ -24,12 +26,15 @@ disk, metrics, logs, baselines or reports (OS-15).
 """
 
 import csv
+import fcntl
 import getpass
+import http.client
 import json
 import math
 import os
 import re
 import secrets
+import signal
 import subprocess
 import sys
 import tempfile
@@ -39,6 +44,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections import Counter
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 # --- Score model (OS-02 to OS-05) --------------------------------------------
@@ -555,9 +561,20 @@ API_VERSION = "10"
 
 
 class ApiError(Exception):
+    """status is the HTTP status, or None when Paperless could not be reached."""
+
     def __init__(self, message, status=None):
         super().__init__(message)
         self.status = status
+
+
+@contextmanager
+def connection_errors():
+    """Report a connection lost while a response is read as unreachable."""
+    try:
+        yield
+    except (ConnectionError, TimeoutError, http.client.HTTPException) as error:
+        raise ApiError(f"Paperless is unreachable: {type(error).__name__}") from None
 
 
 class Paperless:
@@ -579,7 +596,7 @@ class Paperless:
             raise ApiError(f"Paperless is unreachable: {type(error).__name__}") from None
 
     def request(self, method, path, body=None):
-        with self._open(method, path, body) as response:
+        with self._open(method, path, body) as response, connection_errors():
             raw = response.read()
         return json.loads(raw) if raw else None
 
@@ -601,13 +618,13 @@ class Paperless:
 
     def download_original(self, document_id, destination, limit):
         with self._open("GET", f"/api/documents/{document_id}/download/?original=true",
-                        accept="*/*") as response:
+                        accept="*/*") as response, connection_errors():
             size = 0
             with open(destination, "wb") as handle:
                 while chunk := response.read(1 << 16):
                     size += len(chunk)
                     if size > limit:
-                        raise ApiError("original file exceeds OCR_SCORE_MAX_ORIGINAL_BYTES")
+                        raise ApiError("original file exceeds OCR_SCORE_MAX_ORIGINAL_BYTES", 413)
                     handle.write(chunk)
 
 
@@ -695,7 +712,10 @@ def score_all(api, scope_map, kind_map, kind_tag_map, lexicons, workdir, max_ori
             try:
                 api.download_original(document_id, path, max_original)
                 layer = pdf_text_layer(path)
-            except ApiError:
+            except ApiError as error:
+                # One unreadable original is unscored; losing Paperless fails the run.
+                if error.status is None or error.status >= 500:
+                    raise
                 readable = False
             finally:
                 if os.path.exists(path):
@@ -794,21 +814,36 @@ def write_text_atomic(directory, name, text, mode=0o644):
 
 
 METRICS_FILE = "paperless_ocr_score_documents.prom"
+STATUS_FILE = "paperless_ocr_score.prom"
 
 
-def command_score():
+def report_root():
+    return os.environ.get("OCR_SCORE_REPORTS", "/reports")
+
+
+def metrics_root():
+    return os.environ.get("OCR_SCORE_METRICS", "/metrics")
+
+
+@contextmanager
+def exclusive():
+    """One writer of reports and baselines: the watcher or a manual command."""
+    with open(os.path.join(report_root(), ".lock"), "w") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+
+
+def score_documents():
     started = time.time()
     scope_map = json_map("OCR_SCORE_SCOPE_MAP", ("medical", "quotations", "other"))
     kind_map = json_map("OCR_SCORE_KIND_MAP", KINDS)
     kind_tag_map = json_map("OCR_SCORE_KIND_TAG_MAP", KINDS, required=False)
     lexicons = load_lexicons()
     verified = load_verified_sample()
-    report_root = os.environ.get("OCR_SCORE_REPORTS", "/reports")
-    metrics_root = os.environ.get("OCR_SCORE_METRICS", "/metrics")
     token = os.environ.get("PAPERLESS_OCR_SCORE_TOKEN", "")
     if not token:
         raise ConfigError("PAPERLESS_OCR_SCORE_TOKEN is required")
-    baselines = read_baselines(report_root)
+    baselines = read_baselines(report_root())
 
     api = Paperless(paperless_url(), token)
     workdir = os.environ.get("OCR_SCORE_TMP", "/tmp")
@@ -829,16 +864,168 @@ def command_score():
                              {r.document_id: r.change for r in rows.values()})
     # Everything is computed before the first write: a failure leaves the last
     # report, the baselines and the metrics untouched (OS-16).
-    write_json_atomic(baselines_path(report_root), baselines)
-    report = write_report(report_root, rows, baselines, verified, now.replace(":", "").replace("-", ""))
-    write_text_atomic(metrics_root, METRICS_FILE, metrics)
+    write_json_atomic(baselines_path(report_root()), baselines)
+    report = write_report(report_root(), rows, baselines, verified, now.replace(":", "").replace("-", ""))
+    write_text_atomic(metrics_root(), METRICS_FILE, metrics)
 
     colours = Counter(r.result.colour for r in rows.values())
     log(f"Scored {len(rows) - colours['unscored']} documents, {colours['unscored']} unscored "
         f"(green {colours['green']}, yellow {colours['yellow']}, red {colours['red']}); "
         f"{added} new baselines; score version {SCORE_VERSION}; "
         f"report {os.path.basename(report)}; {time.time() - started:.0f} s")
-    return 0
+
+
+def publish_status(success, started, now=None):
+    """Batch status with the names and format of observability-metrics-lib.sh."""
+    now = int(time.time() if now is None else now)
+    prefix = METRIC_PREFIX + "last_"
+    last_success = now if success else 0
+    if not success:
+        try:
+            with open(os.path.join(metrics_root(), STATUS_FILE), encoding="utf-8") as handle:
+                for line in handle:
+                    name, _, value = line.strip().partition(" ")
+                    if name == prefix + "success_timestamp_seconds" and value.isdigit():
+                        last_success = int(value)
+        except FileNotFoundError:
+            pass
+    lines = []
+    for name, help_text, value in (
+            ("run_timestamp_seconds", "Unix time of the latest completed attempt.", now),
+            ("success_timestamp_seconds", "Unix time of the latest successful attempt.", last_success),
+            ("status", "Status of the latest completed attempt, one for success.", int(success)),
+            ("duration_seconds", "Duration of the latest completed attempt.", max(0, now - int(started)))):
+        lines += [f"# HELP {prefix}{name} {help_text}", f"# TYPE {prefix}{name} gauge", f"{prefix}{name} {value}"]
+    try:
+        write_text_atomic(metrics_root(), STATUS_FILE, "\n".join(lines) + "\n")
+    except OSError as error:
+        # Publishing never fails the run; the staleness alert reports the gap.
+        log(f"WARNING: batch status not published: {type(error).__name__}")
+
+
+def describe_failure(error):
+    """(exit status, message) of a failed run; never content or a traceback."""
+    if isinstance(error, ConfigError):
+        return 3, f"Configuration error: {error}"
+    if isinstance(error, ApiError):
+        return 75, f"Paperless error: {error}"
+    if isinstance(error, LabelError):
+        return 4, f"Metric label check failed (OS-23): {error}"
+    return 1, f"Unexpected error: {type(error).__name__}"
+
+
+def command_score():
+    """One run; its status is published whether it succeeds or fails (OS-16)."""
+    with exclusive():
+        started = time.time()
+        try:
+            score_documents()
+        except Exception as error:
+            status, message = describe_failure(error)
+            log(message)
+            publish_status(False, started)
+            return status
+        publish_status(True, started)
+        return 0
+
+
+# --- Watcher (OS-14) -------------------------------------------------------------------
+
+HEARTBEAT_SECONDS = 60
+
+
+def seconds(name, default, minimum=1):
+    raw = os.environ.get(name, "").strip() or str(default)
+    if not raw.isdigit() or int(raw) < minimum:
+        raise ConfigError(f"{name} must be a whole number of seconds, at least {minimum}")
+    return int(raw)
+
+
+def heartbeat():
+    with open(os.path.join(os.environ.get("OCR_SCORE_TMP", "/tmp"), "heartbeat"), "w") as handle:
+        handle.write(str(int(time.time())))
+
+
+def pause(duration):
+    """Sleep while keeping the container health check fresh."""
+    deadline = time.monotonic() + duration
+    while (left := deadline - time.monotonic()) > 0:
+        heartbeat()
+        time.sleep(min(left, HEARTBEAT_SECONDS))
+    heartbeat()
+
+
+def documents_state(api):
+    """What changes when a document is added, deleted or edited: count and last change."""
+    data = api.get("/api/documents/", ordering="-modified", page_size=1, fields="id,modified")
+    latest = data.get("results") or [{}]
+    return data.get("count"), latest[0].get("id"), latest[0].get("modified")
+
+
+def wait_settled(api, state, settle, limit):
+    """Wait until the documents stop changing, so an upload is not scored halfway."""
+    deadline = time.monotonic() + limit
+    while time.monotonic() < deadline:
+        pause(settle)
+        current = documents_state(api)
+        if current == state:
+            return
+        state = current
+
+
+def wait_ready(api, limit, retry):
+    """After a NAS start or a backup, give Paperless time before a run counts as failed."""
+    deadline = time.monotonic() + limit
+    while time.monotonic() < deadline:
+        try:
+            documents_state(api)
+            return
+        except ApiError as error:
+            if error.status is not None and error.status < 500:
+                return  # a refused token does not fix itself: let the run report it
+        pause(retry)
+
+
+def command_watch():
+    poll = seconds("OCR_SCORE_POLL_SECONDS", 3600)
+    settle = seconds("OCR_SCORE_SETTLE_SECONDS", 120)
+    retry = seconds("OCR_SCORE_RETRY_SECONDS", 600)
+    daily = seconds("OCR_SCORE_MAX_AGE_SECONDS", 86400)
+    startup = seconds("OCR_SCORE_STARTUP_WAIT", 600)
+    api = Paperless(paperless_url(), os.environ.get("PAPERLESS_OCR_SCORE_TOKEN", ""))
+
+    heartbeat()
+    wait_ready(api, startup, 10)
+    scored_state, last_success = None, None
+    while True:
+        heartbeat()
+        try:
+            # Read before the run: a change during it is seen by the next check.
+            state = documents_state(api)
+        except ApiError:
+            state = None
+        if command_score() == 0:
+            scored_state, last_success = state, time.monotonic()
+        else:
+            log(f"Next attempt in {retry} seconds.")
+            pause(retry)
+            continue
+
+        while True:
+            left = daily - (time.monotonic() - last_success)
+            if left <= 0:
+                log("Daily run.")
+                break
+            pause(min(poll, left))
+            try:
+                state = documents_state(api)
+                if state != scored_state:
+                    log("Paperless documents changed; scoring once they settle.")
+                    wait_settled(api, state, settle, poll)
+                    break
+            except ApiError as error:
+                # Only a due run reports a failure; the next check tries again.
+                log(f"Check skipped: {error}")
 
 
 def command_baseline_reset(arguments):
@@ -848,7 +1035,12 @@ def command_baseline_reset(arguments):
     operator, ids = arguments[0], arguments[1:]
     if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", operator) or not all(i.isdigit() for i in ids):
         raise ConfigError("operator must be a user name and document IDs numeric")
-    root = os.environ.get("OCR_SCORE_REPORTS", "/reports")
+    with exclusive():
+        return reset_baselines(operator, ids)
+
+
+def reset_baselines(operator, ids):
+    root = report_root()
     baselines = read_baselines(root)
     reports_dir = os.path.join(root, "reports")
     reports = sorted(n for n in os.listdir(reports_dir) if n.startswith(REPORT_PREFIX) and n.endswith(".csv")) \
@@ -975,8 +1167,11 @@ def command_check():
 
 def main(argv):
     os.umask(0o077)
+    # PID 1 ignores SIGTERM unless it is handled; files are replaced atomically.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     command = argv[1] if len(argv) > 1 else "score"
     commands = {
+        "watch": command_watch,
         "score": command_score,
         "access-init": command_access_init,
         "check": command_check,
@@ -990,15 +1185,10 @@ def main(argv):
             log(__doc__)
             return 2
         return commands[command]()
-    except ConfigError as error:
-        log(f"Configuration error: {error}")
-        return 3
-    except ApiError as error:
-        log(f"Paperless error: {error}")
-        return 75
-    except LabelError as error:
-        log(f"Metric label check failed (OS-23): {error}")
-        return 4
+    except (ConfigError, ApiError, LabelError) as error:
+        status, message = describe_failure(error)
+        log(message)
+        return status
 
 
 if __name__ == "__main__":

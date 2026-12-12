@@ -98,6 +98,18 @@ not part of the Paperless restore), then:
 
 The first run must report the existing quotes as `skipped` and upload nothing.
 
+## Paperless OCR score
+
+Its baselines and reports are restored with the private root. Recreate the
+`<ocr-score-account>` token and set it in the private environment, then start
+it after Paperless:
+
+```bash
+./operation/compose.sh paperless-ocr-score up -d --build
+```
+
+The first run must report `0 new baselines`.
+
 ## Jellyfin
 
 Restore configuration with the approved UID/GID and attach existing source

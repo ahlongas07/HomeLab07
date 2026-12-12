@@ -57,8 +57,9 @@
 
 ### Added
 
-- Score how well Paperless-ngx reads every document (Sprint 023): a daily
-  batch job, `paperless-ocr-score`, gives each document a score from 0 to
+- Score how well Paperless-ngx reads every document (Sprint 023): the
+  `paperless-ocr-score` container checks Paperless for changes every hour,
+  scores at least once a day and gives each document a score from 0 to
   100, a traffic-light colour and a reason, from density, recognizable words,
   noise, lab structure and the PDF's own text layer, without AI and without
   writing to Paperless. The first score of each document is kept as its

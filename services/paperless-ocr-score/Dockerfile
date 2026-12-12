@@ -43,4 +43,4 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 USER 65534:65534
 
 ENTRYPOINT ["/usr/local/bin/ocr-score"]
-CMD ["score"]
+CMD ["watch"]

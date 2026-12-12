@@ -317,7 +317,13 @@ though the other signals look healthy.
 
 ### Job (OS-14 to OS-16)
 
-- **OS-14 Schedule.** The job runs once a day and can be started by hand. It
+- **OS-14 Schedule.** The job runs in its own container, which stays
+  running. It scores at start and at least once a day. Every 60 minutes it
+  checks, with its view-only token, whether a document was added, changed or
+  deleted, and scores again once the documents stop changing. It can be
+  started by hand. An outage during a check is not a failed run; a due run
+  that fails is retried. Decided by the owner on 2026-12-12, instead of a
+  systemd timer, to change nothing on the host. It
   scores every document in each run. Its duration and peak memory are
   recorded on the target host.
 - **OS-15 No content at rest.** Document text and original files are held in
@@ -395,8 +401,8 @@ though the other signals look healthy.
     `document_id`, `scope` and `kind`. Green documents that never changed
     publish no per-document metric;
   - the score version;
-  - last run, last success and last status, through
-    `observability-metrics-lib.sh`.
+  - last run, last success, last status and last duration, published by the
+    job with the names and format of `observability-metrics-lib.sh`.
 - **OS-25 Dashboard.** **Paperless OCR Quality**, provisioned from the
   repository, follows the layout in "Dashboard design" below.
 - **OS-25a Link to Paperless.** Each document number in the dashboard opens
@@ -518,8 +524,8 @@ Numbers are illustrative.
 - The job runs in a container that meets the Sprint 021 baseline: an image
   pinned by digest, a non-root user, `cap_drop: ALL`, `no-new-privileges`, a
   read-only root file system, `tmpfs` for temporary files, `pids_limit` and
-  a `mem_limit` fixed before the first run. It is started by a systemd timer
-  like the existing metric jobs.
+  a `mem_limit` fixed before the first run. It stays running like the Paperless
+  syncs, and the platform backup stops it with them before Paperless.
 - It joins only the network it needs to reach Paperless, publishes no port,
   and has no route outside the NAS.
 - The token is in private configuration through `env_file`, readable only by
@@ -537,7 +543,7 @@ Numbers are illustrative.
   as improved or worse, a score version change counted as not comparable),
   the label check (OS-23), dashboard
   provisioning loads without errors, `security-audit.sh` passes with the new
-  job and unit.
+  job.
 - Target host:
   - the access check passes with the new profile and every existing
     profile; a write attempt with the token returns 403;
@@ -559,7 +565,8 @@ Numbers are illustrative.
 
 ## Rollback
 
-Stop and disable the timer, remove the job and its container, remove the
+Remove the job, its container and its place in the platform and backup
+scripts, remove the
 dashboard and the Operations panel, delete `<ocr-score-account>` and its
 token, delete the workflow created by `access-init`, and remove the
 access-check profile. Paperless data is not affected, because

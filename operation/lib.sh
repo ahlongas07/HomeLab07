@@ -23,6 +23,7 @@ readonly -a PLATFORM_SERVICES=(
     paperless-ngx
     paperless-medical-sync
     paperless-quote-sync
+    paperless-ocr-score
     homebridge
     cloudflare-ddns
     landing-page
@@ -108,6 +109,7 @@ service_label() {
         paperless-ngx) echo "Paperless-ngx" ;;
         paperless-medical-sync) echo "Paperless Medical Sync" ;;
         paperless-quote-sync) echo "Paperless Quote Sync" ;;
+        paperless-ocr-score) echo "Paperless OCR Score" ;;
         homebridge) echo "Homebridge" ;;
         cloudflare-ddns) echo "Cloudflare Dynamic DNS" ;;
         landing-page) echo "Landing Page" ;;

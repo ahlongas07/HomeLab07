@@ -3,16 +3,16 @@
 # Paperless OCR reading score (Sprint 023).
 #
 # Usage:
-#   ./operation/paperless-ocr-score.sh [score]            score every document (the systemd timer runs this)
+#   ./operation/paperless-ocr-score.sh [score]            score every document now
 #   ./operation/paperless-ocr-score.sh check              validate the private configuration
 #   ./operation/paperless-ocr-score.sh access-init        reconcile the scoring account (administrator token on stdin)
 #   ./operation/paperless-ocr-score.sh baseline-reset ID...  set these documents' baselines again (owner only)
 #
-# The job never writes to Paperless. Only "score" publishes the batch status
-# through observability-metrics-lib.sh; the job writes its own document counts.
+# The running container scores by itself (hourly check, daily run); these are
+# manual commands. They wait for a run in progress. The job never writes to
+# Paperless and publishes its own batch status.
 
 source "${BASH_SOURCE%/*}/lib.sh"
-source "${BASH_SOURCE%/*}/observability-metrics-lib.sh"
 
 readonly SERVICE="paperless-ocr-score"
 readonly command="${1:-score}"
@@ -27,16 +27,7 @@ run_job() {
 case "${command}" in
     score)
         print_header "Paperless OCR Score"
-        started_epoch="$(date +%s)"
-        status=0
-        run_job score || status=$?
-        if [[ "${status}" -eq 0 ]]; then
-            observability_publish_batch_metrics paperless_ocr_score 1 "${started_epoch}"
-        else
-            observability_publish_batch_metrics paperless_ocr_score 0 "${started_epoch}"
-            echo "Scoring failed with status ${status}; the last report and the baselines are unchanged."
-            exit "${status}"
-        fi
+        run_job score
         ;;
     check | access-init)
         print_header "Paperless OCR Score (${command})"

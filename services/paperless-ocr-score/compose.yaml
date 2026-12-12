@@ -4,9 +4,8 @@ services:
       context: .
     image: homelab07/paperless-ocr-score:sprint-023
     container_name: homelab07-paperless-ocr-score
-    # A batch job: started by operation/paperless-ocr-score.sh from its systemd
-    # timer or by hand, never kept running.
-    restart: "no"
+    # Checks Paperless for changes every hour and scores at least once a day.
+    restart: unless-stopped
     # Secrets are loaded as runtime variables only; never interpolate them here.
     env_file:
       - ${HOMELAB07_PRIVATE_ROOT:?HOMELAB07_PRIVATE_ROOT is required}/env/paperless-ocr-score.env
@@ -31,6 +30,12 @@ services:
       - ${OCR_SCORE_METRICS_ROOT:?OCR_SCORE_METRICS_ROOT is required}:/metrics
     networks:
       - homelab07-internal
+    healthcheck:
+      test: ["CMD-SHELL", "[ -f /tmp/heartbeat ] && [ $$(( $$(date +%s) - $$(cat /tmp/heartbeat) )) -lt 900 ]"]
+      interval: 5m
+      timeout: 10s
+      retries: 3
+      start_period: 1m
 
 networks:
   homelab07-internal:

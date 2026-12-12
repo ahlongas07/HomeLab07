@@ -9,8 +9,9 @@ documents Paperless reads badly and, after AI reads documents again
 
 ## Responsibilities
 
-- Read every document through the Paperless API with a view-only token, once
-  a day or by hand, and score it locally without AI.
+- Check Paperless every hour with a view-only token and, when a document was
+  added, changed or deleted, or once a day, read every document and score it
+  locally without AI.
 - Keep each document's first score as its baseline; never overwrite it.
 - Write a private report with one row per document, titles included.
 - Publish counts and, for documents to act on, their numeric Paperless ID to
@@ -28,7 +29,7 @@ low scores. Only its own failure or staleness alerts, as for every batch job.
 | Runtime | Python 3.13 standard library on Alpine 3.25, pinned by digest |
 | Text layer | `pdftotext` from `poppler-utils` 25.12.0 |
 | General word list | hunspell `en_US` (`hunspell-en-us` 2020.12.07) and `es_AR` (`hunspell-es-ar` 2.9) expanded at build time, folded to lower case without accents; SHA-256 pinned in the `Dockerfile` |
-| Schedule | `homelab07-paperless-ocr-score.timer`, daily at 04:30 |
+| Schedule | The container itself: at start, after a change (hourly check) and at least once a day |
 | Dashboard | **Paperless OCR Quality** and a status panel on **Operations** |
 
 The dictionaries are installed only in the build stage; the runtime image
@@ -50,9 +51,6 @@ services/paperless-ocr-score/
 ├── README.md
 ├── compose.yaml
 ├── ocr_score.py              # scorer, report, metrics, access-init
-├── systemd/
-│   ├── homelab07-paperless-ocr-score.service
-│   └── homelab07-paperless-ocr-score.timer
 └── tests/
     └── test_score.py         # synthetic texts only
 operation/paperless-ocr-score.sh
@@ -108,6 +106,11 @@ mkdir -m 700 ../HomeLab07.private/evidence/paperless-ocr-score
 | `OCR_SCORE_SCOPE_MAP` | `<scope-map>`: owner ID → `medical`, `quotations` or `other` |
 | `OCR_SCORE_KIND_MAP` | `<kind-map>`: document type ID → `lab`, `imaging`, `summary` or `other` |
 | `OCR_SCORE_KIND_TAG_MAP` | Optional: category tag ID → kind; wins over the document type |
+| `OCR_SCORE_POLL_SECONDS` | Time between checks for changes, default `3600` |
+| `OCR_SCORE_SETTLE_SECONDS` | Time without changes before a run, default `120` |
+| `OCR_SCORE_MAX_AGE_SECONDS` | Longest time between runs, default `86400`; keep it under the 26 hours of the dashboard and the alert |
+| `OCR_SCORE_RETRY_SECONDS` | Next attempt after a failed run, default `600` |
+| `OCR_SCORE_STARTUP_WAIT` | Time given to Paperless after a start before a run counts as failed, default `600` |
 | `OCR_SCORE_MAX_ORIGINAL_BYTES` | Larger originals are not downloaded; the document is `unscored` |
 | `PAPERLESS_OCR_SCORE_TOKEN` | Secret: token of `<ocr-score-account>`. It reads every document: never reuse it |
 
@@ -153,15 +156,29 @@ origin for the dashboard links (see `services/observability/README.md`).
    ./operation/paperless-ocr-score.sh
    ```
 
-4. Install the timer as root, like the host metric timers
-   (`services/observability/README.md#host-metric-timers`):
+4. Start it:
 
    ```bash
-   cp services/paperless-ocr-score/systemd/homelab07-paperless-ocr-score.* /etc/systemd/system/
-   systemctl daemon-reload
-   systemctl start homelab07-paperless-ocr-score.service
-   systemctl enable --now homelab07-paperless-ocr-score.timer
+   ./operation/compose.sh paperless-ocr-score up -d
+   docker logs homelab07-paperless-ocr-score
    ```
+
+Changed term lists apply from the next run. After a change in the private
+environment, recreate the container with `up -d`.
+
+### Schedule
+
+The container scores at start. Every hour it asks Paperless for the number of
+documents and the latest change; if they differ from the last run, it waits
+until they are stable for two minutes and scores every document. This covers
+every source and every change of text, AI included. Without changes it scores
+once a day.
+
+An outage during a check is only logged. A due run that fails publishes a
+failed status, leaves the report, the baselines and the counts as they were,
+and is retried every ten minutes. The platform backup stops the container
+before Paperless and starts it afterwards. A manual
+`./operation/paperless-ocr-score.sh` waits for a run in progress.
 
 The first successful run stores the baseline of every document: the quality
 of the local OCR. Confirm every document has one before the SPIKE-004 pilot
@@ -228,7 +245,8 @@ OCR for documents already read again by AI.
 
 ## Rollback
 
-Disable and remove the timer and service units, remove the container image,
+Remove the container and its image, its entries in `operation/lib.sh`,
+`operation/backup.sh` and `operation/backup-preflight.sh`,
 the dashboard template and the Operations panel, delete the workflow
 `OCR score: view on every document`, the account and its token in Paperless,
 and remove the `ocr-score` access-check profile. Paperless documents are not

@@ -83,6 +83,7 @@ nextcloud_cron_running=false
 paperless_running=false
 medical_sync_running=false
 quote_sync_running=false
+ocr_score_running=false
 jellyfin_running=false
 homebridge_running=false
 
@@ -91,6 +92,7 @@ container_was_running homelab07-nextcloud-cron && nextcloud_cron_running=true
 container_was_running homelab07-paperless-ngx && paperless_running=true
 container_was_running homelab07-paperless-medical-sync && medical_sync_running=true
 container_was_running homelab07-paperless-quote-sync && quote_sync_running=true
+container_was_running homelab07-paperless-ocr-score && ocr_score_running=true
 container_was_running homelab07-jellyfin && jellyfin_running=true
 container_was_running homelab07-homebridge && homebridge_running=true
 
@@ -115,6 +117,9 @@ restore_runtime_state() {
     fi
     if [[ "${quote_sync_running}" == true ]]; then
         compose_service paperless-quote-sync start >/dev/null 2>&1 || restore_failure=1
+    fi
+    if [[ "${ocr_score_running}" == true ]]; then
+        compose_service paperless-ocr-score start >/dev/null 2>&1 || restore_failure=1
     fi
     if [[ "${jellyfin_running}" == true ]]; then
         compose_service jellyfin start >/dev/null 2>&1 || restore_failure=1
@@ -186,9 +191,10 @@ fi
 if [[ "${nextcloud_running}" == true || "${nextcloud_cron_running}" == true ]]; then
     compose_service nextcloud stop >/dev/null
 fi
-# Stop the syncs before Paperless so they record no failed attempt or alert.
+# Stop the syncs and the OCR score before Paperless so they record no failed attempt or alert.
 [[ "${medical_sync_running}" == true ]] && compose_service paperless-medical-sync stop >/dev/null
 [[ "${quote_sync_running}" == true ]] && compose_service paperless-quote-sync stop >/dev/null
+[[ "${ocr_score_running}" == true ]] && compose_service paperless-ocr-score stop >/dev/null
 [[ "${paperless_running}" == true ]] && compose_service paperless-ngx stop >/dev/null
 [[ "${jellyfin_running}" == true ]] && compose_service jellyfin stop >/dev/null
 [[ "${homebridge_running}" == true ]] && compose_service homebridge stop >/dev/null
@@ -225,6 +231,7 @@ docker inspect -f '{{.Name}}|{{.Config.Image}}|{{.Image}}' \
     homelab07-paperless-ngx \
     homelab07-paperless-medical-sync \
     homelab07-paperless-quote-sync \
+    homelab07-paperless-ocr-score \
     homelab07-jellyfin \
     homelab07-homebridge \
     homelab07-cloudflare-ddns \
@@ -360,7 +367,7 @@ jq -n \
       components: [
         "repository", "private-configuration", "mariadb",
         "caddy", "nextcloud", "keycloak", "paperless-ngx",
-        "paperless-medical-sync", "paperless-quote-sync", "jellyfin", "homebridge", "landing-page",
+        "paperless-medical-sync", "paperless-quote-sync", "paperless-ocr-score", "jellyfin", "homebridge", "landing-page",
         "valkey", "cloudflare-ddns"
       ],
       services: $images,

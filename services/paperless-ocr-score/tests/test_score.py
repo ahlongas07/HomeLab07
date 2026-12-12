@@ -410,6 +410,134 @@ class Metrics(unittest.TestCase):
                 oc.validate_metrics(line + "\n")
 
 
+class FakeClock:
+    """Replaces time.monotonic and pause: waiting only moves the clock."""
+
+    def __init__(self):
+        self.now = 1000.0
+
+    def monotonic(self):
+        return self.now
+
+
+class Stop(Exception):
+    pass
+
+
+class Watcher(unittest.TestCase):
+    """The schedule of OS-14, without waiting and without Paperless."""
+
+    def watch(self, states, results=(), until=3):
+        """states: (from second, state or ApiError). Returns the seconds of each run."""
+        clock, runs, results = FakeClock(), [], list(results)
+        start = clock.now
+
+        def state(_api):
+            value = [v for at, v in states if clock.now - start >= at][-1]
+            if isinstance(value, Exception):
+                raise value
+            return value
+
+        def score():
+            runs.append(round(clock.now - start))
+            if len(runs) >= until:
+                raise Stop
+            return results.pop(0) if results else 0
+
+        def pause(duration):
+            clock.now += duration
+
+        saved = {n: getattr(oc, n) for n in ("documents_state", "command_score", "pause", "heartbeat", "log", "time")}
+        oc.documents_state, oc.command_score, oc.pause = state, score, pause
+        oc.heartbeat, oc.log, oc.time = lambda: None, lambda _m: None, clock
+        try:
+            with self.assertRaises(Stop):
+                oc.command_watch()
+        finally:
+            for name, value in saved.items():
+                setattr(oc, name, value)
+        return runs
+
+    def test_without_changes_it_runs_at_start_and_once_a_day(self):
+        self.assertEqual(self.watch([(0, "a")]), [0, 86400, 172800])
+
+    def test_a_change_is_scored_after_the_hourly_check_and_the_settle_time(self):
+        self.assertEqual(self.watch([(0, "a"), (4000, "b")], until=2), [0, 7200 + 120])
+
+    def test_it_waits_while_documents_keep_changing(self):
+        self.assertEqual(self.watch([(0, "a"), (3600, "b"), (3700, "c"), (3800, "d")], until=2), [0, 3600 + 360])
+
+    def test_an_outage_during_a_check_is_not_a_failed_run(self):
+        down = oc.ApiError("down")
+        self.assertEqual(self.watch([(0, "a"), (3600, down), (7300, "b")], until=2), [0, 10800 + 120])
+
+    def test_a_failed_run_is_retried(self):
+        self.assertEqual(self.watch([(0, "a")], results=[75, 0]), [0, 600, 600 + 86400])
+
+    def test_it_waits_for_paperless_after_a_start(self):
+        self.assertEqual(self.watch([(0, oc.ApiError("down")), (45, "a")], until=1), [50])
+        # It gives up after the startup wait, and then the run reports the failure.
+        self.assertEqual(self.watch([(0, oc.ApiError("down"))], until=1), [600])
+        self.assertEqual(self.watch([(0, oc.ApiError("refused", 401))], until=1), [0])
+
+
+class RunStatus(unittest.TestCase):
+
+    def run_score(self, outcome):
+        def score():
+            if outcome:
+                raise outcome
+        saved, oc.score_documents = oc.score_documents, score
+        saved_log, oc.log = oc.log, lambda _m: None
+        try:
+            return oc.command_score()
+        finally:
+            oc.score_documents, oc.log = saved, saved_log
+
+    def test_status_is_published_and_a_failure_keeps_the_last_success(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.environ["OCR_SCORE_REPORTS"] = os.environ["OCR_SCORE_METRICS"] = root
+            try:
+                def metrics():
+                    with open(os.path.join(root, oc.STATUS_FILE)) as handle:
+                        return dict(line.split() for line in handle if not line.startswith("#"))
+                name = "homelab07_paperless_ocr_score_last_"
+                self.assertEqual(self.run_score(oc.ApiError("down")), 75)
+                self.assertEqual((metrics()[name + "status"], metrics()[name + "success_timestamp_seconds"]), ("0", "0"))
+                self.assertEqual(self.run_score(None), 0)
+                success = metrics()[name + "success_timestamp_seconds"]
+                self.assertEqual(metrics()[name + "status"], "1")
+                for error, status in ((oc.ConfigError("x"), 3), (oc.LabelError("x"), 4), (ValueError("x"), 1)):
+                    self.assertEqual(self.run_score(error), status)
+                    self.assertEqual(metrics()[name + "status"], "0")
+                    self.assertEqual(metrics()[name + "success_timestamp_seconds"], success)
+            finally:
+                del os.environ["OCR_SCORE_REPORTS"], os.environ["OCR_SCORE_METRICS"]
+
+    def test_losing_paperless_halfway_fails_the_run(self):
+        class Api:
+            def __init__(self, status):
+                self.status = status
+
+            def all_results(self, *_args, **_query):
+                return [{"id": 1, "content": "texto", "mime_type": "application/pdf"}]
+
+            def download_original(self, *_args):
+                raise oc.ApiError("x", self.status)
+
+        saved, oc.load_known_words = oc.load_known_words, lambda _c: set()
+        try:
+            with tempfile.TemporaryDirectory() as work:
+                for status in (None, 502):
+                    with self.assertRaises(oc.ApiError):
+                        oc.score_all(Api(status), {}, {}, {}, {}, work, 100)
+                for status in (404, 413):
+                    rows = oc.score_all(Api(status), {}, {}, {}, {}, work, 100)
+                    self.assertEqual(rows[1].result.colour, "unscored")
+        finally:
+            oc.load_known_words = saved
+
+
 class Workflow(unittest.TestCase):
 
     def test_contract(self):
