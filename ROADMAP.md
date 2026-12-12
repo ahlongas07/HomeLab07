@@ -44,6 +44,7 @@ The README links here instead of maintaining a separate sprint summary.
 | SPIKE-001 — oCIS Architecture Validation | Architecture review complete; PoC required | Run the separately gated PoC only when its prerequisites and approval are met. |
 | SPIKE-002 — Identity Source of Truth and SSO | In progress; redirect recovery validation pending | Complete the documented redirect and local recovery validation. |
 | SPIKE-003 — Observability Depth and NAS Command Center | Track A completed through Sprint 014; remaining tracks proposed | Defer other tracks pending separate scope approval. |
+| SPIKE-004 — AI Assistance for the Medical Archive | In progress; stage 1 with synthetic documents | Complete the stage 1 lab; stage 2 on real documents needs owner approval. |
 
 No other Sprint is designated active. Items described as proposed, deferred or
 pending validation must not be treated as completed work.

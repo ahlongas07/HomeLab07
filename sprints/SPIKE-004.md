@@ -1,6 +1,6 @@
 # SPIKE-004 — AI Assistance for the Medical Archive
 
-**Status:** Proposed — investigation only
+**Status:** In progress — stage 1, synthetic lab; investigation only
 
 **Classification:** Platform Capability Investigation
 
@@ -40,6 +40,9 @@ Sprint 021 (container baseline), [SPRINT-022](SPRINT-022.md) (applied).
   a document only when the local OCR text falls below a measured reading
   threshold, so AI cost is limited to those documents. Decided by the owner
   on 2026-12-10.
+- **Two stages.** The pilot on real documents is preceded by a lab with
+  synthetic documents only, so the owner sees how the tool works before any
+  medical document is sent. Decided by the owner on 2026-12-12.
 
 ## Placeholders
 
@@ -135,6 +138,26 @@ To be proven, because the documentation does not settle it:
 - Whether OCR works with Claude as the vision provider, and whether its text
   can be reviewed before it replaces the content.
 - One maintainer and frequent releases.
+
+## Stage 1: synthetic lab
+
+A disposable Paperless-ngx with its own cache and database and a paperless-gpt
+container run on the target host, with invented documents whose exact text is
+known: a sharp lab report, the same kind of report as a poor scan, and a
+photo of a glucose meter.
+
+- No real document, production token or production network is used.
+  Paperless-ngx, its `compose.yaml` and its data are not changed.
+- It answers question 5 and gives a first reading of questions 3, 7, 10 and
+  11. Questions 1, 2, 6, 8, 9 and the final answers need stage 2.
+- Both UIs are bound to the NAS LAN address. The settings and the container
+  limits are those of "Constraints during the Spike". The API key belongs to
+  a dedicated workspace with a spend limit, and the owner types it on the
+  target host.
+- The backup, service account and network change of the constraints apply to
+  stage 2, the pilot on real documents. Stage 2 starts only with the owner's
+  approval after the stage 1 findings.
+- At the end of stage 1, its containers, networks and data are deleted.
 
 ## Questions to answer
 
