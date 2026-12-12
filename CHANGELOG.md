@@ -378,6 +378,14 @@
   task permission finding was re-checked: since 3.4.1 a user that is not
   staff sees only its own and unowned system tasks, so `sync-medico` no longer
   sees JuanchoAI's tasks.
+- Update the pinned security scanner from Trivy 0.76.2 to 0.77.0
+  (`sha256:6c905f47…`), which detects AWS access keys followed by punctuation,
+  keeps Alpine dependencies with fuzzy version requirements and fails on an
+  unreadable ignore file. The image signature and the release tarball's
+  Sigstore bundle were verified against the `aquasecurity/trivy` release
+  workflow, and the image binary matches the tarball's. On eight platform
+  images and the repository, with the same database and ignore file, 0.76.2
+  and 0.77.0 reported identical findings.
 - Update the pinned security scanner from Trivy 0.72.0 to 0.76.2
   (`sha256:8f6bb947…`), which rebuilds its image on Alpine 3.24.3 (musl and
   libcurl fixes) and updates `golang.org/x/net` and `go-jose`. The image is
