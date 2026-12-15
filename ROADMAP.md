@@ -26,7 +26,7 @@ The README links here instead of maintaining a separate sprint summary.
 | Platform Enhancement — Image updates of 2026-12-11 (Nginx, Valkey, Keycloak, Nextcloud, sync base, Prometheus, Homebridge) | Complete — target validation 2026-12-11 | None. |
 | Platform Enhancement — Alloy v1.22.1 image update | Complete — target validation 2026-12-11 | None. |
 | Platform Enhancement — Paperless-ngx 3.6.0 security update | Complete — target validation 2026-12-11 | None. |
-| Platform Enhancement — Paperless-ngx 3.6.1 security update | Reviewed 2026-12-15 — target deployment pending | Database dump, then deploy and repeat the syncs, the OCR score and the access checks. |
+| Platform Enhancement — Paperless-ngx 3.6.1 security update | Deployed 2026-12-15 — access checks pending | Owner runs the four `paperless-access-check.sh` profiles. |
 | Platform Enhancement — Nextcloud 33.0.11 Debian 13.8 image rebuild | Complete — target validation 2026-11-27 | None. |
 | Platform Enhancement — Nextcloud 33.0.11 image rebuild | Complete — target validation 2026-11-24 | None. |
 | Platform Enhancement — Nextcloud 33.0.11 security update | Complete — target validation 2026-11-17 | None for the update; account and exposure mitigations from the private review remain unapproved. |

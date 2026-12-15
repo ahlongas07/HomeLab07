@@ -251,6 +251,23 @@ migration and no new or changed setting, so it was not rehearsed on a copy
 of the data. Rollback is the previous commit and image; the database dump
 taken just before the deployment is the recovery point.
 
+Deployed on the target host on 2026-12-15 with
+`./operation/compose.sh paperless-ngx up -d`, after a database dump taken
+just before the deployment.
+
+- [x] The container is healthy on the pinned 3.6.1 digest, with Django
+      5.2.20; no migration is pending.
+- [x] `homelab07-paperless-ngx` answers `200` from the internal network; an
+      unlisted host gets `400`.
+- [x] After a restart of both syncs: medical sync 89 skipped, quote sync 4
+      skipped, no failure.
+- [x] Through the public route, the login page answers `200`, the frontend
+      redirects to login and the API answers `401` without a session.
+- [x] `status.sh` passes; `security-audit.sh` reports no required-control
+      failure.
+- [x] The OCR score scores the 93 documents with no unscored document and
+      the same colours as before the update.
+
 
 - Stop if Valkey produces protocol errors or silently loses documents.
 - Stop if MariaDB migrations or required queries are incompatible.
