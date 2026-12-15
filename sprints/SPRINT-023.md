@@ -47,6 +47,22 @@ instead of defining its own measure. This Sprint comes before the Spike pilot.
   are checked against their own text layer, no category name reaches
   Grafana, and the known bad report is a placeholder. The per-document
   table of the proposal is the private report.
+- **Medical team review (owner, 2026-12-15).** After the first runs:
+  - device monitoring readings and captures get their own kind,
+    `monitoring`, instead of `lab`: they never have a reference range on
+    the result line, so the structure rule made them red whatever their
+    OCR. They share the weight of E like the other kinds (OS-01, OS-03);
+  - the change of kind is a rule change, so the score version goes to 2 and
+    the baseline of every document is set again from the first run of
+    version 2, before any document is read by another OCR (OS-17, OS-19);
+  - a document that scores 100 has no reason (OS-05);
+  - the report carries the score version of each baseline and current
+    score (OS-20);
+  - the dashboard drops **Documents by colour over time**, and adds the
+    signals of each document to review, **Documents by format and
+    colour** with monitoring as its own row, and **Score distribution** in
+    5-point bands (OS-23, OS-24);
+  - the calibration sample is 10 documents (OS-07).
 
 ## Placeholders and private values
 
@@ -130,11 +146,13 @@ checked by hand.
   - a source, from its original file: `born_digital` (PDF with its own text
     layer), `scan` (PDF without text layer), `image` (JPEG, PNG or other
     image) or `other_format` (office files, e-mail and the rest);
-  - a kind, `lab`, `imaging`, `summary` or `other`, through `<kind-map>`:
+  - a kind, `lab`, `imaging`, `monitoring`, `summary` or `other`, through
+    `<kind-map>`:
     first from its category tag, then from its Paperless document type.
     Every exam shares one document type and its category is a tag, so the
     tag is what tells a lab report from an imaging report. With tags of
-    several kinds, the order `lab`, `imaging`, `summary`, `other` decides.
+    several kinds, the order `lab`, `imaging`, `monitoring`, `summary`,
+    `other` decides. `monitoring` holds device readings and captures.
     Documents with no mapped tag or type are `other`. Decided by the owner on
     2026-12-11, after the rehearsal showed one type for every exam. The kind
     is generic on purpose: category and type names never reach metrics,
@@ -242,7 +260,7 @@ though the other signals look healthy.
   **then** its reason is the signal that took the most points away from 100,
   one of `density`, `words`, `noise_symbols`, `noise_split`,
   `noise_confusion`, `structure` or `text_layer`. Empty content has reason
-  `density` (OS-02).
+  `density` (OS-02). A document that scores 100 has no reason.
 - **OS-06 Word lists and tests.**
   - The Spanish and English word lists come from a published source with a
     licence compatible with the repository, pinned by version and checksum.
@@ -257,10 +275,10 @@ though the other signals look healthy.
 
 ### Calibration (OS-07 to OS-09)
 
-- **OS-07 Reference sample.** The owner and the team choose 15 documents:
-  - 10 `medical`: 3 `born_digital`, 4 `scan` and 3 `image`, among them
-    `<known-bad-report>` and at least 4 `lab`;
-  - 5 from `quotations` or `other`, including at least one scan or image.
+- **OS-07 Reference sample.** The owner and the team choose 10 documents:
+  - 8 `medical`: 2 `born_digital`, 2 `scan`, 2 `image` and 2 `monitoring`,
+    among them `<known-bad-report>` and at least 2 `lab`;
+  - 2 from `quotations` or `other`, including at least one scan or image.
 
   For each, a fragment of one page is transcribed by hand; for a lab report,
   its results table. Transcriptions stay in private evidence.
@@ -358,8 +376,8 @@ though the other signals look healthy.
 - **OS-20 Content.** Each run writes a report with one row per document:
   - its Paperless title and ID;
   - scope, kind and source;
-  - baseline score and colour;
-  - current score and colour;
+  - baseline score, colour and score version;
+  - current score, colour and score version;
   - change and reason;
   - a mark when the document belongs to `<verified-sample>`, the documents
     whose text was checked by hand: the calibration sample and the SPIKE-004
@@ -387,7 +405,11 @@ though the other signals look healthy.
   - `series`: `baseline` or `current`;
   - `colour`: OS-04 colours and `unscored`;
   - `change`: OS-19 values;
-  - `reason`: OS-05 values.
+  - `reason`: OS-05 values;
+  - `signal`: `density`, `words`, `noise`, `structure` or `text_layer`;
+  - `format`: OS-01 sources, plus `monitoring` for that kind whatever its
+    source;
+  - `band`: the lowest score of a 5-point band, `0`, `5` … `95`, and `100`.
 
   A check in `security-audit.sh` or in the job's validation fails if a
   published metric has another label or a value outside these.
@@ -395,11 +417,14 @@ though the other signals look healthy.
   - documents per scope, series and colour;
   - documents per scope and change;
   - documents per scope and reason, for those not green;
+  - documents per scope, format and current colour;
+  - scored documents per scope and 5-point band of the current score;
   - per document, only for documents currently yellow or red, or whose
     colour changed against the baseline: the current score, the baseline
     score, the colour, the change and the reason, labelled with
-    `document_id`, `scope` and `kind`. Green documents that never changed
-    publish no per-document metric;
+    `document_id`, `scope` and `kind`, and each of their signals from 0 to
+    100, where 100 is best (noise shown as `1 − N`). Green documents that
+    never changed publish no per-document metric;
   - the score version;
   - last run, last success, last status and last duration, published by the
     job with the names and format of `observability-metrics-lib.sh`.
@@ -561,7 +586,8 @@ Numbers are illustrative.
     (OS-23);
   - a link in each document table opens that document in Paperless, which
     asks to sign in;
-  - every document has a baseline (OS-18).
+  - every document has a baseline (OS-18), set with the current score
+    version.
 
 ## Rollback
 

@@ -50,7 +50,7 @@ from dataclasses import dataclass, field
 # --- Score model (OS-02 to OS-05) --------------------------------------------
 # Weights and scales are public; every change increases SCORE_VERSION (OS-03).
 
-SCORE_VERSION = 1
+SCORE_VERSION = 2
 
 DENSITY_FULL = 200        # non-space characters per page that count as full density
 WORDS_FULL = 0.85         # share of recognizable words that counts as full
@@ -67,10 +67,14 @@ YELLOW_FROM = 60
 COLOURS = ("green", "yellow", "red", "unscored")
 COLOUR_RANK = {"red": 0, "yellow": 1, "green": 2}
 SCOPES = ("medical", "quotations", "other", "unowned")
-KINDS = ("lab", "imaging", "summary", "other")
+KINDS = ("lab", "imaging", "monitoring", "summary", "other")
 SOURCES = ("born_digital", "scan", "image", "other_format")
 CHANGES = ("improved", "same", "worse", "not_comparable")
 REASONS = ("density", "words", "noise_symbols", "noise_split", "noise_confusion", "structure", "text_layer")
+SIGNALS = ("density", "words", "noise", "structure", "text_layer")
+# Grafana groups monitoring apart from the source formats (OS-24).
+FORMATS = SOURCES + ("monitoring",)
+SCORE_BANDS = tuple(str(low) for low in range(0, 101, 5))
 NOISE_PARTS = ("symbols", "split", "confusion")
 
 # Tie order of OS-03a: the first in this list wins a tie.
@@ -335,7 +339,9 @@ def combine(signals, kind):
             score = capped
 
     rounded = round_half_up(score)
-    return Result(score=rounded, colour=colour_for(rounded), reason=pick_reason(points, signals.noise_parts),
+    # A document that lost no whole point has nothing to explain (OS-05).
+    reason = "" if rounded >= 100 else pick_reason(points, signals.noise_parts)
+    return Result(score=rounded, colour=colour_for(rounded), reason=reason,
                   points=points, signals=signals)
 
 
@@ -382,6 +388,9 @@ ALLOWED_LABELS = {
     "colour": set(COLOURS),
     "change": set(CHANGES),
     "reason": set(REASONS),
+    "signal": set(SIGNALS),
+    "format": set(FORMATS),
+    "band": set(SCORE_BANDS),
 }
 METRIC_LINE = re.compile(r"^(?P<name>[a-zA-Z_:][a-zA-Z0-9_:]*)(?:\{(?P<labels>[^}]*)\})? -?[0-9]+(?:\.[0-9]+)?$")
 LABEL = re.compile(r'^(?P<key>[a-z_]+)="(?P<value>[^"\\]*)"$')
@@ -420,8 +429,23 @@ def validate_metrics(text):
             raise LabelError("document_id is only allowed on per-document metrics")
 
 
+def format_for(kind, source):
+    return "monitoring" if kind == "monitoring" else source
+
+
+def band_for(score):
+    return str(min(100, score // 5 * 5))
+
+
+def signal_values(signals):
+    """Signals on a 0-100 scale where 100 is best; absent signals are left out."""
+    values = {"density": signals.density, "words": signals.words, "noise": 1 - signals.noise,
+              "structure": signals.structure, "text_layer": signals.text_layer}
+    return [(name, round_half_up(100 * values[name])) for name in SIGNALS if values[name] is not None]
+
+
 def render_metrics(documents, results, baselines, changes):
-    """documents: id -> (scope, kind). Counts for every scope, so zeros show."""
+    """documents: id -> (scope, kind, source). Counts for every scope, so zeros show."""
     lines = []
 
     def metric(name, help_text, samples):
@@ -435,7 +459,9 @@ def render_metrics(documents, results, baselines, changes):
     by_colour = Counter()
     by_change = Counter()
     by_reason = Counter()
-    for document_id, (scope, _kind) in documents.items():
+    by_format = Counter()
+    by_band = Counter()
+    for document_id, (scope, kind, source) in documents.items():
         result = results[document_id]
         baseline = baselines.get(str(document_id))
         by_colour[(scope, "current", result.colour)] += 1
@@ -443,6 +469,9 @@ def render_metrics(documents, results, baselines, changes):
         by_change[(scope, changes[document_id])] += 1
         if result.colour in ("yellow", "red"):
             by_reason[(scope, result.reason)] += 1
+        by_format[(scope, format_for(kind, source), result.colour)] += 1
+        if result.score is not None:
+            by_band[(scope, band_for(result.score))] += 1
 
     metric("version", "Version of the reading score weights and cut-offs.", [((), SCORE_VERSION)])
     metric("documents", "Documents per scope, series and colour.",
@@ -452,10 +481,15 @@ def render_metrics(documents, results, baselines, changes):
            [((("scope", s), ("change", c)), by_change[(s, c)]) for s in SCOPES for c in CHANGES])
     metric("reason_documents", "Yellow and red documents per scope and reason.",
            [((("scope", s), ("reason", r)), by_reason[(s, r)]) for s in SCOPES for r in REASONS])
+    metric("format_documents", "Current documents per scope, format and colour.",
+           [((("scope", s), ("format", f), ("colour", c)), by_format[(s, f, c)])
+            for s in SCOPES for f in FORMATS for c in COLOURS])
+    metric("score_band_documents", "Scored documents per scope and 5-point band of the current score.",
+           [((("scope", s), ("band", b)), by_band[(s, b)]) for s in SCOPES for b in SCORE_BANDS])
 
-    scores, info = [], []
+    scores, info, signal_samples = [], [], []
     for document_id in sorted(documents):
-        scope, kind = documents[document_id]
+        scope, kind, _source = documents[document_id]
         result, change = results[document_id], changes[document_id]
         if result.colour not in ("yellow", "red") and change not in ("improved", "worse"):
             continue
@@ -463,6 +497,9 @@ def render_metrics(documents, results, baselines, changes):
         baseline = baselines.get(str(document_id))
         if result.score is not None:
             scores.append((base + (("series", "current"),), result.score))
+        if result.signals is not None:
+            signal_samples += [(base + (("signal", name),), value)
+                               for name, value in signal_values(result.signals)]
         if baseline:
             scores.append((base + (("series", "baseline"),), baseline["score"]))
         labels = base + (("colour", result.colour), ("change", change))
@@ -471,6 +508,8 @@ def render_metrics(documents, results, baselines, changes):
         info.append((labels, 1))
     metric("document_score", "Score of a document to act on, current and baseline.", scores)
     metric("document_info", "Colour, change and reason of a document to act on.", info)
+    metric("document_signal", "Signals of a document to act on, 0 to 100, where 100 is best.",
+           signal_samples)
 
     text = "\n".join(lines) + "\n"
     validate_metrics(text)
@@ -750,8 +789,9 @@ def write_report(root, rows, baselines, verified, stamp):
     with open(temporary, "w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
         writer.writerow(["document_id", "title", "scope", "kind", "source",
-                         "baseline_score", "baseline_colour", "current_score", "current_colour",
-                         "change", "reason", "verified", "density", "words",
+                         "baseline_score", "baseline_colour", "baseline_version",
+                         "current_score", "current_colour", "score_version", "change",
+                         "reason", "verified", "density", "words",
                          "noise_symbols", "noise_split", "noise_confusion", "structure", "text_layer"])
         for row in sorted(rows.values(), key=report_sort_key):
             baseline = baselines.get(str(row.document_id)) or {}
@@ -762,9 +802,9 @@ def write_report(root, rows, baselines, verified, stamp):
                 return "" if value is None else f"{value:.3f}"
             writer.writerow([
                 row.document_id, row.title, row.scope, row.kind, row.source,
-                baseline.get("score", ""), baseline.get("colour", ""),
+                baseline.get("score", ""), baseline.get("colour", ""), baseline.get("version", ""),
                 "" if row.result.score is None else row.result.score, row.result.colour,
-                row.change, row.result.reason, "yes" if row.document_id in verified else "",
+                "" if row.result.score is None else SCORE_VERSION, row.change, row.result.reason, "yes" if row.document_id in verified else "",
                 number(signals.density if signals else None), number(signals.words if signals else None),
                 number(parts.get("symbols")), number(parts.get("split")), number(parts.get("confusion")),
                 number(signals.structure if signals else None), number(signals.text_layer if signals else None),
@@ -859,7 +899,7 @@ def score_documents():
         if baselines.get(str(row.document_id), {}).get("at") == now:
             row.change = "same"
 
-    metrics = render_metrics({r.document_id: (r.scope, r.kind) for r in rows.values()},
+    metrics = render_metrics({r.document_id: (r.scope, r.kind, r.source) for r in rows.values()},
                              {r.document_id: r.result for r in rows.values()}, baselines,
                              {r.document_id: r.change for r in rows.values()})
     # Everything is computed before the first write: a failure leaves the last

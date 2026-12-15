@@ -74,6 +74,20 @@ class WorkedExamples(unittest.TestCase):
         self.assertEqual(result.score, 100)
         self.assertNotIn("structure", result.points)
 
+    def test_monitoring_has_no_structure_rule(self):
+        signals = oc.Signals(density=0.3, words=1, noise=0)
+        result = oc.combine(signals, "monitoring")
+        self.assertNotIn("structure", result.points)
+        self.assertEqual((result.score, result.colour, result.reason), (77, "yellow", "density"))
+        self.assertEqual(oc.combine(signals, "lab").score, 58)
+
+    def test_a_full_score_has_no_reason(self):
+        self.assertEqual(oc.combine(oc.Signals(density=1, words=1, noise=0, text_layer=1), "other").reason, "")
+        # Less than half a point lost still rounds to 100.
+        self.assertEqual(oc.combine(oc.Signals(density=1, words=1, noise=0, text_layer=0.996), "other").reason, "")
+        self.assertEqual(oc.combine(oc.Signals(density=1, words=1, noise=0, text_layer=0.99), "other").reason,
+                         "text_layer")
+
 
 class SyntheticTexts(unittest.TestCase):
     """The same examples rebuilt as synthetic texts with matching raw measures."""
@@ -374,16 +388,19 @@ class BaselineAndChange(unittest.TestCase):
 class Metrics(unittest.TestCase):
 
     def render(self):
-        documents = {1: ("medical", "lab"), 2: ("quotations", "other"), 3: ("unowned", "other"),
-                     4: ("other", "imaging")}
-        results = {1: oc.Result(score=41, colour="red", reason="structure"),
+        documents = {1: ("medical", "lab", "born_digital"), 2: ("quotations", "other", "scan"),
+                     3: ("unowned", "other", "image"), 4: ("other", "imaging", "image"),
+                     5: ("medical", "monitoring", "image")}
+        signals = oc.Signals(density=0.5, words=1, noise=0.1, structure=0.0, text_layer=0.95)
+        results = {1: oc.Result(score=41, colour="red", reason="structure", signals=signals),
                    2: oc.Result(score=95, colour="green", reason="words"),
                    3: oc.Result(),
-                   4: oc.Result(score=90, colour="green", reason="density")}
+                   4: oc.Result(score=90, colour="green", reason="density"),
+                   5: oc.Result(score=100, colour="green")}
         baselines = {"1": {"score": 38, "colour": "red", "version": 1},
                      "2": {"score": 95, "colour": "green", "version": 1},
                      "4": {"score": 50, "colour": "red", "version": 1}}
-        changes = {1: "same", 2: "same", 3: "not_comparable", 4: "improved"}
+        changes = {1: "same", 2: "same", 3: "not_comparable", 4: "improved", 5: "not_comparable"}
         return oc.render_metrics(documents, results, baselines, changes)
 
     def test_only_allowed_labels_and_document_numbers(self):
@@ -397,10 +414,33 @@ class Metrics(unittest.TestCase):
         self.assertIn('homelab07_paperless_ocr_score_documents{scope="unowned",series="current",'
                       'colour="unscored"} 1', text)
 
+    def test_signals_of_a_document_to_act_on(self):
+        text = self.render()
+        prefix = 'homelab07_paperless_ocr_score_document_signal{document_id="1",scope="medical",kind="lab",'
+        for signal, value in (("density", 50), ("words", 100), ("noise", 90), ("structure", 0),
+                              ("text_layer", 95)):
+            self.assertIn(f'{prefix}signal="{signal}"}} {value}', text)
+        self.assertNotIn('document_signal{document_id="4"', text)   # no signals kept
+
+    def test_format_and_score_bands(self):
+        text = self.render()
+        name = "homelab07_paperless_ocr_score_"
+        self.assertIn(f'{name}format_documents{{scope="medical",format="monitoring",colour="green"}} 1', text)
+        self.assertIn(f'{name}format_documents{{scope="medical",format="image",colour="green"}} 0', text)
+        self.assertIn(f'{name}format_documents{{scope="unowned",format="image",colour="unscored"}} 1', text)
+        self.assertIn(f'{name}score_band_documents{{scope="medical",band="40"}} 1', text)
+        self.assertIn(f'{name}score_band_documents{{scope="medical",band="100"}} 1', text)
+        self.assertIn(f'{name}score_band_documents{{scope="other",band="90"}} 1', text)
+        self.assertEqual(sum(int(line.rsplit(" ", 1)[1]) for line in text.splitlines()
+                             if line.startswith(f"{name}score_band_documents{{")), 4)   # unscored left out
+
     def test_label_check_rejects_other_labels_and_values(self):
         bad = [
             'homelab07_paperless_ocr_score_documents{title="x"} 1',
             'homelab07_paperless_ocr_score_documents{scope="clinic"} 1',
+            'homelab07_paperless_ocr_score_format_documents{format="pdf"} 1',
+            'homelab07_paperless_ocr_score_score_band_documents{band="57"} 1',
+            'homelab07_paperless_ocr_score_document_signal{signal="title"} 1',
             'homelab07_paperless_ocr_score_document_score{document_id="12a"} 1',
             'homelab07_paperless_ocr_score_documents{document_id="12"} 1',
             'homelab07_other_metric 1',

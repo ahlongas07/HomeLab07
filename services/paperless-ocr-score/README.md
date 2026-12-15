@@ -70,19 +70,23 @@ versioned by `SCORE_VERSION` in `ocr_score.py`.
 | E, structure (`lab`) | analyte lines with a number, a unit and a reference range on the same line ÷ analyte lines |
 | T, text layer (`born_digital`) | share of the PDF text layer's character trigrams found in the Paperless content |
 
-`lab`: `P = 100 × (0.25 D + 0.30 R + 0.20 (1 − N) + 0.25 E)`; other kinds
-share the weight of E among D, R and N. A born-digital PDF is capped at
-`100 × T`. Green from 80, yellow from 60, red below. Empty content scores 0,
-red, reason `density`; a document whose text or original could not be read
-is `unscored`.
+`lab`: `P = 100 × (0.25 D + 0.30 R + 0.20 (1 − N) + 0.25 E)`; other kinds,
+`monitoring` included, share the weight of E among D, R and N. `monitoring`
+holds device readings and captures, which never have a reference range on the
+result line. A born-digital PDF is capped at `100 × T`. Green from 80, yellow
+from 60, red below. The reason is the signal that took the most points away;
+a document that scores 100 has no reason. Empty content scores 0, red, reason
+`density`; a document whose text or original could not be read is
+`unscored`.
 
 T is a containment measure, not a symmetric similarity: a PDF whose own text
 layer covers only part of the document, with the rest added by Paperless OCR,
 is not penalized, while content that lost or garbled the layer's text is.
 
-Any change of weights, scales, cut-offs or signal definitions increases
-`SCORE_VERSION`. Documents whose baseline has another version count as
-`not_comparable`.
+Any change of weights, scales, cut-offs, kinds or signal definitions
+increases `SCORE_VERSION`. Documents whose baseline has another version count
+as `not_comparable`, so a rule change never shows as an OCR improvement. Each
+report row carries the version of its baseline and of its current score.
 
 ## Configuration
 
@@ -104,7 +108,7 @@ mkdir -m 700 ../HomeLab07.private/evidence/paperless-ocr-score
 | `OCR_SCORE_MEMORY_LIMIT` | Container memory limit, default `256m` |
 | `OCR_SCORE_USERNAME` | `<ocr-score-account>`, used by `access-init` |
 | `OCR_SCORE_SCOPE_MAP` | `<scope-map>`: owner ID → `medical`, `quotations` or `other` |
-| `OCR_SCORE_KIND_MAP` | `<kind-map>`: document type ID → `lab`, `imaging`, `summary` or `other` |
+| `OCR_SCORE_KIND_MAP` | `<kind-map>`: document type ID → `lab`, `imaging`, `monitoring`, `summary` or `other` |
 | `OCR_SCORE_KIND_TAG_MAP` | Optional: category tag ID → kind; wins over the document type |
 | `OCR_SCORE_POLL_SECONDS` | Time between checks for changes, default `3600` |
 | `OCR_SCORE_SETTLE_SECONDS` | Time without changes before a run, default `120` |
@@ -192,6 +196,14 @@ To set a document's baseline again after reprocessing it with local OCR:
 
 It takes the score from the last report and records who set it and when.
 
+After a new `SCORE_VERSION` is deployed, and before any document has been read
+again by another OCR, set the baseline of every document again from the first
+run of the new version, so the comparison starts on the same rule:
+
+```bash
+./operation/paperless-ocr-score.sh baseline-reset <document-id>...   # every document ID in the last report
+```
+
 ## Validation
 
 ```bash
@@ -210,7 +222,9 @@ After a run:
 
 - `Scored N documents, M unscored` equals the total a superuser sees (OS-13);
 - `paperless_ocr_score.prom` (batch status) and
-  `paperless_ocr_score_documents.prom` (counts) are in the metrics folder;
+  `paperless_ocr_score_documents.prom` (counts per colour, change, reason,
+  format and 5-point score band, and the score and signals of the documents
+  to act on) are in the metrics folder;
 - the report and `baselines.json` are mode `600` in a mode `700` folder.
 
 The job refuses to write metrics with any label or value outside the OS-23

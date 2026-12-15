@@ -69,6 +69,9 @@
   a view-only account reconciled by `access-init`, with its own
   `paperless-access-check.sh ocr-score` profile, and reports its status on
   **Operations** and through the batch failure and staleness alerts.
+  Score version 2 adds the `monitoring` kind for device readings, without
+  the lab structure rule; the dashboard shows each signal of the documents
+  to review, documents by format and colour, and the score distribution.
 - Render Grafana dashboards that hold a private value from templates at
   start (`grafana/dashboard-templates/`, `GRAFANA_PAPERLESS_URL`); the
   dashboard provider reads one tmpfs folder that links the static dashboards.
