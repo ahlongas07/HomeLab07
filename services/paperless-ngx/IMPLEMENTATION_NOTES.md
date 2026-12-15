@@ -267,7 +267,12 @@ just before the deployment.
       failure.
 - [x] The OCR score scores the 93 documents with no unscored document and
       the same colours as before the update.
+- [x] `paperless-access-check.sh` passes for `juanchoai` (11/11),
+      `medical-reader` (9/9), `cotizaciones-lectores` (9/9) and `ocr-score`
+      (14/14), run by the project owner after a new exam arrived through
+      the medical sync.
 
+## Decision Gates
 
 - Stop if Valkey produces protocol errors or silently loses documents.
 - Stop if MariaDB migrations or required queries are incompatible.

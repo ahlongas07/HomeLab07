@@ -248,6 +248,11 @@
 
 ### Changed
 
+- Update Keycloak from 26.8.2 to 26.8.3 pinned by digest
+  (`sha256:d4b6ba7b…`): OTP enrollment, HOTP reuse, required action, `acr`
+  and SCIM authorization fixes, and the MariaDB JDBC driver; high findings
+  move from 3 to 1. The realms migrate to model 26.8.3; rehearsed on a copy
+  of the Keycloak database.
 - Update Paperless-ngx from 3.6.0 to 3.6.1 pinned by digest
   (`sha256:8e9c6b70…`): Django 5.2.20 removes one critical and one high
   finding; no database migration and no setting change.

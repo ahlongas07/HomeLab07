@@ -267,3 +267,56 @@ Target result (2026-12-11, recreated at 15:14 UTC):
       redirects its OIDC login to Keycloak (`303`).
 - [x] Security audit without required-control failures; platform status
       passes.
+
+## Security Update 26.8.2 → 26.8.3 (2026-12-15)
+
+Reviewed on 2026-12-15 after the image review of that day, as a patch
+release without configuration change.
+
+| | Current | Target |
+|---|---|---|
+| Tag | `26.8.2` (rebuild `26.8.2-4`, 2026-12-07) | `26.8.3` (`26.8.3-0`, 2026-12-15) |
+| Index digest | `sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43` | `sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222` |
+| amd64 manifest | `sha256:410dba713cf9941eb26caf66ab3e382d7a5600b478906f476345503432cfaa51` | `sha256:95de2c5998d1992acdaea863aa4c71054cce7ee2e07db80936c8785564308c4e` |
+| arm64 manifest | — | `sha256:9d684225c9a4be28edc14739cf6f087c447de8a731e7cf7b651829b7200a346b` |
+| Runtime | OpenJDK 21.0.13.1, Quarkus 3.40 | OpenJDK 21.0.13.1, Quarkus 3.40.2 |
+
+Security fixes that apply to this deployment include required OTP
+enrollment bypassed by a locale update (CVE-2026-114438), one HOTP code
+reused by concurrent logins (CVE-2026-118030), required actions bypassed
+through `kc_action` (CVE-2026-118959), an essential `acr` bypassed on an
+active session (CVE-2026-97176), the SCIM user listing without per-user view
+authorization (CVE-2026-116470), a forged authorization code detaching
+another client's session (CVE-2026-119605), and the MariaDB JDBC driver and
+`asm` libraries. Fixes for SAML brokering, CIBA, UMA, fine-grained admin
+permissions and JWT authorization grants do not apply: no identity provider,
+SAML client or delegated administrator is configured.
+
+Upgrading guide review for 26.8.3: the breaking changes limit the size of
+pushed authorization, device authorization and CIBA parameters; no client of
+this deployment uses them. The release has a model migration: every realm
+moves to 26.8.3 and each `aes-generated` key provider gains the size of its
+existing secret, so the keys are kept. The changes to the 26.8.0 database
+changelog only adjust preconditions of index drops that already ran.
+
+With the pinned scanner and the vulnerability database of 2026-12-15, high
+findings move from 3 to 1: `glibc` and `guava` are fixed.
+
+Rehearsed on 2026-12-15 on the target host, in a network without Internet
+access, with a single-transaction dump of the production Keycloak database
+in a disposable MariaDB of the production image:
+
+- [x] Keycloak 26.8.3 started in 7.1 s, migrated `homelab07`, `juanchoai` and
+      `master` from 26.8.2 to 26.8.3 and was ready after 36 s, with no error
+      in the log.
+- [x] The three `aes-generated` key providers gained their secret size.
+- [x] Discovery answers for the three realms with the expected issuer; the
+      `homelab07` login page renders with its theme and login form; the
+      SCIM endpoint returns `404` without credentials.
+- [x] Memory 629 MiB of 1.5 GiB after start.
+
+The dump, containers, volume and network were removed afterwards.
+
+The model migration is not reversible by changing the pin: rollback restores
+the Keycloak database from a dump taken just before the update, then starts
+26.8.2 again.
