@@ -227,7 +227,30 @@ changed between the backup and the deployment.
 - The Sprint 022 tools (`model-init`, `readers-init`, `retag-preview`) were
   exercised in the rehearsal only.
 
-## Decision Gates
+## Security Update 3.6.0 → 3.6.1 (2026-12-15)
+
+Reviewed on 2026-12-15 after the image review of that day.
+
+| | Current | Target |
+|---|---|---|
+| Tag | `3.6.0` | `3.6.1` (upstream release 2026-12-15) |
+| Index digest | `sha256:1b19c2776eac9188d3ce2dde9795ef97260c190ba8ad5abf77a3f8a74e2125d0` | `sha256:8e9c6b70613bedf4c5c9cfaf651a75707261c8d6e83f43efbe7e21bd207e6056` |
+| amd64 manifest | `sha256:a83fac5ba504bcb8500279acc8de635fbc18cdbad9b8401084abb7cfe55bfacf` | `sha256:7ac54577c0c9bf5df83fc15b3a51ba94d2d3fa85ae8e9fbe16aad16acf069978` |
+
+With the pinned scanner and the vulnerability database of 2026-12-15, the
+update removes one critical and one high finding in Django
+(`CVE-2026-132092`, `CVE-2026-124827`; Django 5.2.19 → 5.2.20). Every other
+finding is unchanged; the remaining critical findings are still in the
+bundled FFmpeg libraries.
+
+The release is a patch release: Django and `filelock` security updates and
+bug fixes, two of them on permissions (document permissions are checked
+again when a download bundle is rebuilt, and a bulk selection with invalid
+filters is rejected instead of selecting every document). It has no database
+migration and no new or changed setting, so it was not rehearsed on a copy
+of the data. Rollback is the previous commit and image; the database dump
+taken just before the deployment is the recovery point.
+
 
 - Stop if Valkey produces protocol errors or silently loses documents.
 - Stop if MariaDB migrations or required queries are incompatible.

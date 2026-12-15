@@ -248,6 +248,9 @@
 
 ### Changed
 
+- Update Paperless-ngx from 3.6.0 to 3.6.1 pinned by digest
+  (`sha256:8e9c6b70…`): Django 5.2.20 removes one critical and one high
+  finding; no database migration and no setting change.
 - Update Paperless-ngx from 3.4.1 to 3.6.0 pinned by digest
   (`sha256:1b19c277…`): fixable findings move from 13 critical and 391 high to
   4 critical and 191 high (MariaDB and PostgreSQL clients, `nltk`, Kerberos).
