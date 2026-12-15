@@ -337,3 +337,5 @@ before the update into a private location (mode `0600`):
 - [x] Nextcloud redirects its OIDC login to Keycloak (`303`).
 - [x] Security audit without required-control failures; platform status
       passes.
+- [x] Owner checks confirmed by the project owner on 2026-12-15: login with
+      OTP to Nextcloud and Paperless-ngx.

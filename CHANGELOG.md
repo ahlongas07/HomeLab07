@@ -248,6 +248,13 @@
 
 ### Changed
 
+- Update the private Grafana pin from 13.1.10 to 13.1.12
+  (`sha256:39092a10…`, amd64 `sha256:65feeb03…`): six Grafana security fixes
+  in 13.1.11 and 13.1.12, and `golang.org/x/net`, one high finding with a fix
+  less; no configuration change. On the target host, Grafana reports
+  13.1.12 with its database healthy, the dashboards are rendered with the
+  Paperless links, alerting starts with no error, and the security audit and
+  platform status pass.
 - Update Keycloak from 26.8.2 to 26.8.3 pinned by digest
   (`sha256:d4b6ba7b…`): OTP enrollment, HOTP reuse, required action, `acr`
   and SCIM authorization fixes, and the MariaDB JDBC driver; high findings
