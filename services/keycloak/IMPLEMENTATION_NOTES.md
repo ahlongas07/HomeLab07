@@ -320,3 +320,20 @@ The dump, containers, volume and network were removed afterwards.
 The model migration is not reversible by changing the pin: rollback restores
 the Keycloak database from a dump taken just before the update, then starts
 26.8.2 again.
+
+Target result (2026-12-15, recreated at 19:18 UTC, about 45 seconds without
+login), after a single-transaction dump of the Keycloak database taken just
+before the update into a private location (mode `0600`):
+
+- [x] Runtime `quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b…`, healthy,
+      no restarts; Keycloak started in 6.7 s and migrated `homelab07`,
+      `juanchoai` and `master` to 26.8.3 with no error in the log; memory
+      597 MiB of 1.5 GiB.
+- [x] Discovery answers for the three realms through the public route with
+      the expected issuer; the `homelab07` login page serves the theme and
+      the login form; `/admin` on the public route answers `403`; plain HTTP
+      redirects with `308`; the SCIM endpoint returns `404` without
+      credentials.
+- [x] Nextcloud redirects its OIDC login to Keycloak (`303`).
+- [x] Security audit without required-control failures; platform status
+      passes.
