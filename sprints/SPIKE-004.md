@@ -1,6 +1,7 @@
 # SPIKE-004 — AI Assistance for the Medical Archive
 
-**Status:** In progress — stage 1, synthetic lab; investigation only
+**Status:** In progress — stage 1 completed 2026-12-16; stage 2 not started
+(needs the owner's approval); investigation only
 
 **Classification:** Platform Capability Investigation
 
@@ -382,4 +383,36 @@ On adopt, also state the scope of the adoption Sprint:
 
 ## Findings
 
-To be completed by the team.
+### Stage 1: synthetic lab, 2026-12-16
+
+The lab ran on the target host with paperless-gpt v0.31.0 pinned by digest
+and a disposable Paperless-ngx 3.6.1, holding three invented documents: a
+sharp lab report, the same report as a poor scan, and a photo of a medical
+device screen. The API key belonged to a dedicated key with a prepaid
+balance of 5 USD and auto-reload off, so spend could not exceed the balance.
+No real document, production token or production network was used. The
+lab's containers, networks, volumes, data and images were deleted at the end
+of the day; the owner revokes the key.
+
+Local OCR baseline: the sharp report gave every value, 10 of 10; the poor
+scan and the screen photo gave no text.
+
+| Question | Finding |
+|---|---|
+| 5. Claude models | The API accepted every request from both models; paperless-gpt sends no sampling parameter the API rejects. But paperless-gpt v0.31.0 **loses the answer whenever the model thinks**: the job completes with empty text while the output tokens are billed. Claude Haiku 5.5 thinks on every page, so every page came back empty. Claude Sonnet 5.5 returned the sharp report (10 of 10) and the screen (2 of 2) without thinking, and an empty page on the poor scan, where it thought. paperless-gpt has no setting for thinking or effort. Upstream, a pull request that reads the text block instead of the thinking block (#1220) and an issue on empty OCR answers stored as complete text (#1251) are open; no release fixes it. |
+| 7. OCR and write safety | OCR started through the paperless-gpt API kept its text in paperless-gpt: the Paperless content was unchanged, by checksum, after the job. Pages are rendered at 600 DPI before they are sent. |
+| 7. Direct API calls | To separate the model from the tool, a disposable script outside the repository sent the same three files straight to the Messages API, the PDF as a document block, with thinking off for Haiku 5.5 (`disabled`) and Sonnet 5.5 (`between_tools`), and with Claude Fable 5.2, which always thinks. Every call returned text. Sharp report and screen: every value correct with the three models. Poor scan: Haiku 5.5 and Sonnet 5.5 6 of 10 values, Fable 5.2 7 of 10. **Every missed value was a wrong digit written as a plausible number**, never marked unreadable, although the prompt asked for it; the three models shared most of the same wrong values, and Haiku 5.5 also changed one reference range. Neither a larger model nor thinking prevented confident wrong numbers on an unreadable scan. |
+| 7. Score | A wrong number in a clean table reads well. The SPRINT-023 score measures how text reads, not whether it is correct, so it cannot show whether AI text is right; only the hand check of question 7 can. |
+| 10. Cost and latency | Through paperless-gpt: about 4,800 to 5,300 input tokens per page and 7 to 15 s per page. Direct calls: about 1,700 input and 400 output tokens per page, 1 to 3 s for Haiku 5.5 and Sonnet 5.5 and up to 15 s for Fable 5.2 on the poor scan. All stage 1 calls together cost cents; the exact figure is in the Console. |
+| 11. Load and logs | Memory of paperless-gpt reached 499 MiB of the 512 MiB limit on a single page. At `LOG_LEVEL=info`, the logs hold the full text of each OCR answer and the thinking signature; the API key does not appear. With real documents, the logs would hold medical text. |
+| 13. Operation | Version tags exist and the image is pinned by digest. The container met the baseline: non-root user, read-only root file system, `cap_drop: ALL`, `no-new-privileges`, 512 MB and a PID limit, and its UI port bound to the NAS LAN address only. |
+
+Stage 1 verdict: **paperless-gpt v0.31.0 cannot be used for OCR with the
+current Claude models**, because it loses the answer whenever the model
+thinks and writes document text into its logs. Claude reads sharp documents
+and screens correctly; on an unreadable scan every model tested writes wrong
+numbers without warning, so AI text on medical values needs a human check of
+each number before it replaces content.
+
+Questions 1, 2, 6, 8, 9 and 12 were not answered by stage 1, and questions 3
+and 4 only in the parts recorded above.

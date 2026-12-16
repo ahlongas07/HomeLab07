@@ -251,6 +251,11 @@
 
 ### Changed
 
+- Record the SPIKE-004 stage 1 findings from the synthetic lab:
+  paperless-gpt v0.31.0 loses the OCR answer whenever a Claude model thinks
+  and writes OCR text into its logs; direct Messages API calls return text,
+  but every model tested writes wrong numbers without warning on an
+  unreadable scan. The lab was deleted.
 - Update the private Grafana pin from 13.1.10 to 13.1.12
   (`sha256:39092a10…`, amd64 `sha256:65feeb03…`): six Grafana security fixes
   in 13.1.11 and 13.1.12, and `golang.org/x/net`, one high finding with a fix
