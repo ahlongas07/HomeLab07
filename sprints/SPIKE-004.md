@@ -214,15 +214,15 @@ photo of a glucose meter.
      (`medium` for Haiku 5.5, `high` for Sonnet 5.5), and that is a finding.
    - Confirm it calls the native Messages API.
 6. **Which documents read poorly.**
-   - Define a reading measure computed without AI from the content Paperless
-     already holds, for example characters per page and the share of
-     recognizable words or of numbers next to a unit. Record the measure and
-     the threshold chosen, and why.
-   - Run it over the current medical exams and list those below the
-     threshold. The owner confirms that the list matches the documents that
-     read badly, and that born-digital PDFs are not on it.
-   - Record how a new exam below the threshold would be marked after
-     consumption.
+   - The reading measure is the [SPRINT-023](SPRINT-023.md) OCR score of the
+     `medical` scope, and the threshold is its red cut-off, a score below 60.
+     Record the score version in use.
+   - List the `medical` documents that are red, and the yellow ones whose
+     reason is not `image_only`, from the private report. The owner confirms
+     that the list matches the documents that read badly, and that
+     born-digital PDFs are not on it.
+   - A new exam is scored within the hour after consumption and appears on
+     the dashboard's documents to review when it is yellow or red.
 7. **OCR by Claude on those documents only.**
    - On up to 5 documents from that list, run paperless-gpt OCR with the
      vision provider `anthropic`, one document at a time, started by the
@@ -230,6 +230,9 @@ photo of a glucose meter.
    - Compare the local OCR text and Claude's text against the PDF: analyte
      names, values, units and dates. Count the errors of each, and any text
      Claude adds that is not in the document.
+   - Compare each document's baseline and current score, and its change on
+     the dashboard, beside those hand-checked errors: a higher score is not
+     proof of a more correct text.
    - Can the text be reviewed before it replaces the content? If not, that is
      a finding, and the content before each run is kept in private evidence.
    - Confirm that only the content changes: the original PDF, the archive

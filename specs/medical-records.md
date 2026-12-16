@@ -2,7 +2,8 @@
 
 **Status:** Implemented and validated on the target host; Sprint 015 closed
 on 2026-11-12; Sprint 019 user isolation validated on 2026-11-05; Sprint 022
-archive quality closed on 2026-12-11
+archive quality closed on 2026-12-11; Sprint 023 OCR reading score validated
+on 2026-12-16
 
 ## Required behavior
 
@@ -37,6 +38,14 @@ archive quality closed on 2026-12-11
   `sync-medico` service user can create and view exams but never change them.
 - Publish batch metrics used by the platform batch alerts and the Operations
   dashboard.
+- Score, without AI and without writing to Paperless, how well the stored
+  text of every document reads (Sprint 023, score version 3): born-digital
+  PDFs by their own text layer, scans and images by density, recognizable
+  words, noise and, for lab reports, structure; images are never green, and
+  documents the owner lists as mostly image stay yellow. New documents are
+  scored within the hour. The first score of each document is kept as its
+  local OCR baseline, so a later change of text, by AI or otherwise, is
+  measured against it.
 
 ## Boundaries
 
@@ -54,7 +63,12 @@ cover only the contract tags and the exam owner's correspondents and exams;
 JuanchoAI's, and warns about objects without owner (Sprint 019). No custom
 field name carries health information, and `paperless-access-check.sh` fails
 on a visible field outside the private allowlist or on any object without
-owner (Sprint 022). Re-upload or
+owner (Sprint 022). The OCR score account is a medical reader with view on
+every document, including other owners' documents, an owner-accepted risk:
+it holds only `view_document`, is not staff, has no route outside the NAS,
+and its token is readable only by the scoring job. Document text never
+reaches its report, baselines, metrics or logs; Grafana shows only document
+numbers (Sprint 023). Re-upload or
 versioning of changed exams, health-application exports and any write access
 for agents are not accepted behavior.
 
@@ -71,3 +85,5 @@ for agents are not accepted behavior.
 - [Sprint 015 contract and closure evidence](../sprints/SPRINT-015.md)
 - [Sprint 019 user isolation](../sprints/SPRINT-019.md)
 - [Sprint 022 archive quality and closure evidence](../sprints/SPRINT-022.md)
+- [Paperless OCR Score service procedure](../services/paperless-ocr-score/README.md)
+- [Sprint 023 OCR reading score and calibration](../sprints/SPRINT-023.md)

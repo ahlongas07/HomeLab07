@@ -1,6 +1,6 @@
 # SPRINT-023 — Paperless OCR Reading Score and Dashboard
 
-**Status:** In progress
+**Status:** Completed 2026-12-16
 
 **Classification:** Platform Enhancement
 
@@ -636,6 +636,56 @@ medical reader), `specs/observability.md`,
 document), and SPIKE-004: question 6 references the score and red cut-off
 of the `medical` scope, and question 7 compares baseline and current score
 on the documents Claude reads, beside the hand-checked errors.
+
+**Outcome:** completed on 2026-12-16. OS-01 to OS-26 are met on the target
+host with score version 3, and every target-host validation step passed, as
+recorded below. The living specifications, the permission findings and
+SPIKE-004 questions 6 and 7 are updated. The calibration transcriptions and
+the error script are kept in the private evidence of the score.
+
+Differences from the proposal, approved by the owner:
+
+- The job runs in its own always-on container that checks Paperless every
+  hour, instead of a systemd timer (OS-14).
+- Kind comes from category tags before the document type, and device
+  monitoring has its own kind (OS-01).
+- Score version 3 replaces the starting formula for born-digital PDFs and
+  caps images at yellow; documents listed as mostly image stay yellow with
+  reason `image_only` (OS-03, OS-03b).
+- Dashboard: no **Share by colour** and no **Documents by colour over
+  time**; **Change against baseline** is a stat panel; the colour table is
+  full width; the review table shows each signal; **Documents by format and
+  colour** and **Score distribution** are added (OS-25).
+- With Paperless stopped, the status panels show `Failed`, not `Unknown`.
+- The calibration sample has no quotation document (OS-07).
+
+### Target host validation
+
+- Access: `paperless-access-check.sh ocr-score` 14/14 (every document
+  visible, every other endpoint and a document write refused), and the
+  `juanchoai`, `medical-reader` and `cotizaciones-lectores` profiles pass
+  (2026-12-15, after Paperless-ngx 3.6.1).
+- Coverage (OS-13): the scoring account sees 94 of 94 documents.
+- A full run scores 94 documents in 8 to 9 seconds; peak memory 90 MiB of
+  256 MiB since the container start, 26 MiB idle.
+- New documents are scored by the hourly check with a baseline and no manual
+  step: a file dropped in the consume folder (2026-12-11), a new exam
+  uploaded by the medical sync (2026-12-15) and a new quotation uploaded by
+  JuanchoAI through the quote sync (2026-12-16, green 97 with a version 3
+  baseline).
+- The report and `baselines.json` are mode `600` in mode `700` folders; the
+  metrics carry only allowed labels and document numbers (OS-23).
+- With Paperless-ngx stopped (2026-12-16, about three minutes), a run fails
+  with exit 75, publishes status `0` and keeps the last success time; the
+  **Paperless OCR Quality** and **Operations** status panels show `Failed`.
+  The next run after the restart succeeds. Deviation from the Validation
+  section: the panels show `Failed`, not `Unknown`, because `Unknown` is
+  reserved for a status older than 26 hours or missing; the counts stay
+  visible while the last success is within 26 hours.
+- Every document has a baseline set with score version 3 (OS-18).
+- The owner confirmed on 2026-12-16 that the dashboard works, its new
+  panels included, and that a document link opens the document in
+  Paperless, which asks to sign in (OS-25a).
 
 ### Calibration (OS-07 to OS-09), 2026-12-16
 

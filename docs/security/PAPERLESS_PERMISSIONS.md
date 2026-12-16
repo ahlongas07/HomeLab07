@@ -65,9 +65,27 @@ and list objects without owner, with a temporary superuser token:
 
 Documents uploaded through the API or the web keep their uploader.
 
+## An account that views every document
+
+`ocr-score` (Sprint 023) is the only account besides superusers that can view
+every document, medical ones and other owners' included. The owner accepted
+that risk on 2026-12-11, limited by these contracts:
+
+- It holds only `view_document`, belongs to no group, and is neither staff
+  nor superuser. Every other endpoint and any document write answer `403`.
+- `access-init` adds its view to every existing document, merged with the
+  existing permissions, and creates the workflow
+  `OCR score: view on every document` for new ones. A document added before
+  the workflow existed, or whose permissions were reset, is not scored until
+  `access-init` runs again; the `ocr-score` profile of
+  `paperless-access-check.sh` compares its count with the database count.
+- Its token lives only in the private environment of the scoring container,
+  which has no port and no route outside the NAS. It is never reused.
+
 ## Related
 
 - [JuanchoAI Access](JUANCHOAI_ACCESS.md)
 - [Medical Agent Access](MEDICAL_AGENT_ACCESS.md)
 - [Sprint 019](../../sprints/SPRINT-019.md)
 - [Sprint 022](../../sprints/SPRINT-022.md)
+- [Sprint 023](../../sprints/SPRINT-023.md)

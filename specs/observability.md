@@ -14,6 +14,14 @@ Center accepted with Sprint 014 closed on 2026-11-12
 - Keep telemetry short-lived and operational. It is not a business record or
   backup source.
 - Provide actionable alerts and runbooks without automatic remediation.
+- Show the Paperless OCR reading score on **Paperless OCR Quality**: counts
+  per colour, change against the local OCR baseline, reasons, format, score
+  distribution, and the documents to act on by Paperless number only, with
+  links that still require signing in to Paperless. Panels show
+  `No evidence` when the last successful run is older than 26 hours.
+- Render dashboards that need a private value, such as the public Paperless
+  address, from repository templates when Grafana starts; the value stays in
+  private configuration.
 
 ## Boundaries
 
@@ -29,3 +37,4 @@ telemetry.
 - [Collection and validation](../docs/observability/VALIDATION.md)
 - [Sprint 013 baseline](../sprints/SPRINT-013.md)
 - [Sprint 014 state contract](../sprints/SPRINT-014.md)
+- [Sprint 023 OCR quality dashboard](../sprints/SPRINT-023.md)
