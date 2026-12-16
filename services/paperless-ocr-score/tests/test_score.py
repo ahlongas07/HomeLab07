@@ -341,10 +341,10 @@ class TermLists(unittest.TestCase):
             try:
                 self.assertEqual(oc.load_image_only(), set())
                 with open(os.path.join(root, "image-only.txt"), "w") as handle:
-                    handle.write("# mostly image\n255\n264  # ultrasound\n\n")
-                self.assertEqual(oc.load_image_only(), {255, 264})
+                    handle.write("# mostly image\n12\n34  # pictures only\n\n")
+                self.assertEqual(oc.load_image_only(), {12, 34})
                 with open(os.path.join(root, "image-only.txt"), "w") as handle:
-                    handle.write("255\nreport\n")
+                    handle.write("12\nreport\n")
                 with self.assertRaises(oc.ConfigError):
                     oc.load_image_only()
             finally:

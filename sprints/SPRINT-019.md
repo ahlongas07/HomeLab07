@@ -189,7 +189,7 @@ Correction, as R1 intends (every medical category is a managed tag):
 ### Notes
 
 - Proposed, not in scope: source folders that match no category key (a
-  dated ultrasound folder and a glucose folder) rely on Paperless automatic
+  dated imaging folder and a device monitoring folder) rely on Paperless automatic
   matching only.
 
 Detailed private evidence remains in its approved private location.
