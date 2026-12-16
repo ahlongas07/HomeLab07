@@ -40,6 +40,12 @@ Sprint 021 (container baseline), [SPRINT-022](SPRINT-022.md) (applied).
   a document only when the local OCR text falls below a measured reading
   threshold, so AI cost is limited to those documents. Decided by the owner
   on 2026-12-10.
+- **Reading threshold.** A document is below the threshold when its
+  [SPRINT-023](SPRINT-023.md) score is not green, except the documents with
+  reason `image_only`, whose text is not what they are about. With score
+  version 3, only one medical document is red and it holds no text, so the
+  red cut-off alone would leave nothing to read. Decided by the owner on
+  2026-12-16.
 - **Two stages.** The pilot on real documents is preceded by a lab with
   synthetic documents only, so the owner sees how the tool works before any
   medical document is sent. Decided by the owner on 2026-12-12.
@@ -144,7 +150,8 @@ To be proven, because the documentation does not settle it:
 A disposable Paperless-ngx with its own cache and database and a paperless-gpt
 container run on the target host, with invented documents whose exact text is
 known: a sharp lab report, the same kind of report as a poor scan, and a
-photo of a glucose meter.
+photo of a medical device screen. The disposable Paperless-ngx runs the
+same version as production.
 
 - No real document, production token or production network is used.
   Paperless-ngx, its `compose.yaml` and its data are not changed.
@@ -215,10 +222,11 @@ photo of a glucose meter.
    - Confirm it calls the native Messages API.
 6. **Which documents read poorly.**
    - The reading measure is the [SPRINT-023](SPRINT-023.md) OCR score of the
-     `medical` scope, and the threshold is its red cut-off, a score below 60.
-     Record the score version in use.
-   - List the `medical` documents that are red, and the yellow ones whose
-     reason is not `image_only`, from the private report. The owner confirms
+     `medical` scope, and the threshold is the one recorded in the owner
+     decisions: not green, except reason `image_only`. Record the score
+     version in use.
+   - List the `medical` documents below the threshold from the private
+     report. The owner confirms
      that the list matches the documents that read badly, and that
      born-digital PDFs are not on it.
    - A new exam is scored within the hour after consumption and appears on
@@ -232,7 +240,9 @@ photo of a glucose meter.
      Claude adds that is not in the document.
    - Compare each document's baseline and current score, and its change on
      the dashboard, beside those hand-checked errors: a higher score is not
-     proof of a more correct text.
+     proof of a more correct text. An image never scores above yellow 79,
+     whoever read it, so for images the improvement is measured by the
+     hand-checked errors only.
    - Can the text be reviewed before it replaces the content? If not, that is
      a finding, and the content before each run is kept in private evidence.
    - Confirm that only the content changes: the original PDF, the archive
