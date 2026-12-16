@@ -1,7 +1,7 @@
 # SPIKE-004 — AI Assistance for the Medical Archive
 
-**Status:** In progress — stage 1 completed 2026-12-16; stage 2 not started
-(needs the owner's approval); investigation only
+**Status:** Completed 2026-12-16 — paperless-gpt not adopted; reviewed AI
+reading moves to [SPRINT-024](SPRINT-024.md); stage 2 not run
 
 **Classification:** Platform Capability Investigation
 
@@ -419,3 +419,20 @@ each number before it replaces content.
 
 Questions 1, 2, 6, 8, 9 and 12 were not answered by stage 1, and questions 3
 and 4 only in the parts recorded above.
+
+### Verdict, 2026-12-16
+
+The owner closed the Spike after stage 1:
+
+- **Do not adopt paperless-gpt.** Stage 2 does not run, and the pilot
+  constraints of this document (service account, network change of
+  Paperless-ngx, workflows, value fields) are not applied.
+- **Adopt with constraints, through an own service.** OCR of poorly read
+  medical documents is built as a small platform service with a mandatory
+  human check of every number, in [SPRINT-024](SPRINT-024.md). Questions 1,
+  3, 4, 6, 7, 10, 11 and 13 are answered there for that service, and
+  question 12, data retention, is recorded there before its pilot.
+- **Out of scope.** Titles (question 8), analyte values (question 9) and
+  prompt content for metadata (question 2) are not pursued.
+- **API key.** The key created for stage 1 is not revoked: the owner keeps
+  it for SPRINT-024, which records that decision.

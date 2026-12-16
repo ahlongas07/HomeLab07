@@ -251,6 +251,10 @@
 
 ### Changed
 
+- Close SPIKE-004: paperless-gpt is not adopted and stage 2 does not run;
+  reviewed AI reading of poorly read medical documents is proposed as
+  Sprint 024, an own service with a human check of every number, updated
+  with the Paperless team review.
 - Record the SPIKE-004 stage 1 findings from the synthetic lab:
   paperless-gpt v0.31.0 loses the OCR answer whenever a Claude model thinks
   and writes OCR text into its logs; direct Messages API calls return text,

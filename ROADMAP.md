@@ -47,7 +47,8 @@ The README links here instead of maintaining a separate sprint summary.
 | SPIKE-001 — oCIS Architecture Validation | Architecture review complete; PoC required | Run the separately gated PoC only when its prerequisites and approval are met. |
 | SPIKE-002 — Identity Source of Truth and SSO | In progress; redirect recovery validation pending | Complete the documented redirect and local recovery validation. |
 | SPIKE-003 — Observability Depth and NAS Command Center | Track A completed through Sprint 014; remaining tracks proposed | Defer other tracks pending separate scope approval. |
-| SPIKE-004 — AI Assistance for the Medical Archive | In progress; stage 1 completed 2026-12-16 | Stage 2 on real documents needs owner approval after the stage 1 findings. |
+| SPIKE-004 — AI Assistance for the Medical Archive | Completed 2026-12-16; paperless-gpt not adopted | None. Reviewed AI reading continues in Sprint 024. |
+| Sprint 024 — Reviewed AI Reading for the Medical Archive | Proposed; reviewed by the Paperless team 2026-12-16 | Owner approval to start implementation. |
 
 No other Sprint is designated active. Items described as proposed, deferred or
 pending validation must not be treated as completed work.

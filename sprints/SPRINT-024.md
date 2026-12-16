@@ -1,6 +1,7 @@
 # SPRINT-024 — Reviewed AI Reading for the Medical Archive
 
-**Status:** Proposed
+**Status:** Proposed — reviewed by the Paperless team 2026-12-16; approved
+with changes
 
 **Classification:** Platform Capability
 
@@ -15,18 +16,20 @@
 ## Owner decisions recorded for this document
 
 - **Own service instead of the SPIKE-004 candidate (owner, 2026-12-16).**
-  SPIKE-004 stage 1 showed that the candidate tool loses the answer whenever the
-  model thinks and writes document text into its logs, while direct calls to
-  the provider's API with thinking off returned the text. The platform
-  therefore reads documents with its own small service, built on the
-  patterns of the OCR score job.
+  SPIKE-004 stage 1 showed that the candidate tool loses the answer whenever
+  the model thinks and writes document text into its logs, while direct
+  calls to the provider's API with thinking off returned the text. The
+  platform therefore reads documents with its own small service, built on
+  the patterns of the OCR score job.
 - **Separate from the score job.** The score job keeps its SPRINT-023
   contracts: view-only account, no route outside the NAS, no content at
   rest. Reading with AI needs outbound access, an API key and the right to
   change content, so it runs in its own container with its own account.
 - **Every number is checked by a person.** On an unreadable scan, every model
-  tested in SPIKE-004 wrote wrong numbers without warning. The service only
-  proposes text; content changes only after the owner accepts the proposal.
+  tested in SPIKE-004 wrote wrong numbers without warning and never marked
+  them unreadable. The service only proposes text; content changes only
+  after the owner accepts the proposal, and the owner checks every number
+  against the PDF, not only the ones that look wrong.
 - **Tags are the controls; Grafana only shows.** The owner asks for a
   reading, accepts or rejects it with Paperless tags, signed in with OTP.
   Grafana stays read-only and shows the state of each document by number,
@@ -34,6 +37,29 @@
 - **Medical documents only.** The provider accepted in SPIKE-004 is the
   only one that receives medical content. Quotations and other owners'
   documents are excluded.
+- **API key and account (owner, 2026-12-16).** The service uses the key
+  created for SPIKE-004 stage 1, or a new key on the same account if that
+  value is no longer available. The account has a prepaid balance with
+  auto-reload off and no dedicated workspace; the owner accepts the missing
+  workspace for this service.
+- **Outbound access by firewall (owner, 2026-12-16).** The service may
+  reach only the provider's API. The NAS firewall allows traffic from
+  `<ai-egress-network>` only to port 443 of the ranges the provider
+  publishes for its API, and rejects everything else. No proxy and no third
+  party sits between the service and the provider, so medical text reaches
+  only the accepted provider. The edge provider's AI gateway and its
+  filtering client were considered and set aside: the gateway would see
+  medical text and does not stop other outbound traffic, and the client is
+  a large component for one service.
+- **Paperless team review (2026-12-16).** The team approved the design with
+  changes, all included below: the proposal note is removed after the
+  decision and hidden from other readers (AR-02, AR-09), a lasting
+  `rejected` tag (AR-04), acceptance only of the service's own unchanged
+  note (AR-03), tag changes by add and remove only (AR-08), a limit on
+  proposals waiting for review (AR-01), answers taken from text blocks only
+  (AR-06), a size limit (AR-06), retention of the private evidence
+  (AR-07), the pilot documents (AR-14), and no score version change during
+  the pilot (AR-12).
 
 ## Placeholders and private values
 
@@ -41,14 +67,18 @@
 |---|---|---|
 | `<ai-reader-account>` | private configuration | Paperless account of the service |
 | `<ai-provider>`, `<ai-model>` | private configuration | The accepted provider and the model ID |
-| `<ai-request-tag-id>` | private configuration | Tag the owner adds to ask for a reading |
-| `<ai-proposed-tag-id>` | private configuration | Tag the service adds when a proposal waits for review |
-| `<ai-accept-tag-id>` | private configuration | Tag the owner adds to accept the proposal |
-| `<ai-reject-tag-id>` | private configuration | Tag the owner adds to reject the proposal |
-| `<ai-read-tag-id>` | private configuration | Tag the service adds after it replaces the content |
-| `<ai-failed-tag-id>` | private configuration | Tag the service adds when the reading failed |
+| `<ai-request-tag-id>` | private configuration | Tag the owner adds to ask for a reading (suggested name `IA: pedir lectura`) |
+| `<ai-proposed-tag-id>` | private configuration | Tag the service adds when a proposal waits for review (`IA: por revisar`) |
+| `<ai-accept-tag-id>` | private configuration | Tag the owner adds to accept the proposal (`IA: aceptar`) |
+| `<ai-reject-tag-id>` | private configuration | Tag the owner adds to reject the proposal (`IA: rechazar`) |
+| `<ai-rejected-tag-id>` | private configuration | Tag the service adds after a rejection; it stays until a new request (`IA: rechazado`) |
+| `<ai-read-tag-id>` | private configuration | Tag the service adds after it replaces the content (`IA: leído`) |
+| `<ai-failed-tag-id>` | private configuration | Tag the service adds when a reading or an acceptance failed (`IA: falló`) |
 | `<ai-egress-network>` | repository | Docker network with outbound access, used only by this service |
-| `<daily-limit>` | private configuration | Most documents read per day |
+| `<ai-provider-ranges>` | repository | The IPv4 and IPv6 ranges the provider publishes for its API; public values |
+| `<daily-limit>` | private configuration | Most documents read per day; starting value 5 |
+| `<pending-limit>` | private configuration | Most proposals waiting for review at a time; starting value 3 |
+| `<max-file-size>`, `<max-pages>` | repository | Largest file and page count sent to the API |
 
 The API key is typed by the owner on the target host into a private file,
 mode `600`, readable only by the service. It never appears in Git, logs or
@@ -68,11 +98,11 @@ searching in Paperless.
 - The `paperless-ai-reader` service: request, proposal, acceptance and
   rejection through tags (AR-01 to AR-07).
 - The `<ai-reader-account>` account and its rights, reconciled by
-  `model-init`, with an access-check profile (AR-08, AR-09).
+  `model-init`, with access-check profiles (AR-08, AR-09).
 - AI state of each document in the score job and the dashboard (AR-10 to
   AR-12).
 - Cost and failure metrics of the service (AR-13).
-- A pilot on up to 5 real medical documents, started by the owner (AR-14).
+- A pilot on 5 real medical documents, started by the owner (AR-14).
 
 ### Excluded
 
@@ -82,7 +112,9 @@ searching in Paperless.
   titles, dates, tags other than the AI tags, custom fields or permissions.
 - Buttons or any action in Grafana.
 - Quotations, other owners' documents and documents without owner.
-- Changes to the score formula or to the score job's account.
+- Changes to the score formula, the score version or the score job's
+  account.
+- Titles and analyte values (SPIKE-004 questions 8 and 9).
 - The third-party tool evaluated in SPIKE-004.
 
 ## Requirements and acceptance criteria
@@ -91,65 +123,125 @@ searching in Paperless.
 
 - **AR-01 Request.** **Given** a medical document with `<ai-request-tag-id>`,
   **when** the service checks Paperless, **then** it reads that document
-  once. It checks at a fixed interval, at most every 5 minutes, and reads
-  at most `<daily-limit>` documents a day; requests above the limit wait for
-  the next day.
+  once. It checks at a fixed interval, at most every 5 minutes, and:
+  - reads at most `<daily-limit>` documents a day;
+  - keeps at most `<pending-limit>` proposals waiting for review. A request
+    above either limit stays `requested` until a slot frees.
 - **AR-02 Proposal.** The service sends the original file to `<ai-model>`
   with thinking off and an instruction to transcribe without interpreting
-  and to mark what cannot be read. **Then** it adds the answer as a Paperless
-  note on the document, marked as an AI proposal with the model and date,
-  replaces `<ai-request-tag-id>` with `<ai-proposed-tag-id>`, and changes
-  nothing else.
+  and to mark what cannot be read. **Then** it:
+  - adds the answer as a Paperless note on the document, formatted for
+    review: a header with the model, the date and "Propuesta de IA — sin
+    revisar"; the text split by page with the page number; in result
+    tables, one value per line with its unit and range, in the order of the
+    PDF;
+  - stores the note number and a hash of the note text and of the
+    document's current content;
+  - replaces `<ai-request-tag-id>` with `<ai-proposed-tag-id>`, and changes
+    nothing else.
 - **AR-03 Accept.** **Given** a document with `<ai-proposed-tag-id>` and
-  `<ai-accept-tag-id>`, **when** the service checks, **then** it:
-  - keeps the current content in private evidence, mode `600`;
-  - replaces the content with the text of the latest AI proposal note;
-  - removes `<ai-proposed-tag-id>` and `<ai-accept-tag-id>`, and adds
-    `<ai-read-tag-id>`.
+  `<ai-accept-tag-id>`, **when** the service checks, **then**:
+  - it uses only the note it created, by its stored number, never another
+    note;
+  - if that note's text or the document content changed since the
+    proposal, the acceptance is refused and the document goes to `failed`
+    with that reason;
+  - otherwise it keeps the current content and the note in private
+    evidence, mode `600`, replaces the content with the note text, deletes
+    the note, removes `<ai-proposed-tag-id>` and `<ai-accept-tag-id>`, and
+    adds `<ai-read-tag-id>`.
 
   The change appears in the Paperless history under `<ai-reader-account>`.
 - **AR-04 Reject.** **Given** `<ai-reject-tag-id>`, **then** the content
-  is not changed, the proposal tags are removed, and the document is not
-  read again unless the owner asks again.
-- **AR-05 Correct by hand.** The owner may edit the content in Paperless
-  instead of accepting. The service never overwrites content it did not
-  receive an acceptance for.
-- **AR-06 Failure.** **Given** an API error, a refusal, a cut answer or an
-  empty answer, **then** no note is added, `<ai-request-tag-id>` is replaced
-  with `<ai-failed-tag-id>`, and the log records the document number and the
-  reason, never text.
-- **AR-07 Restore.** A documented command restores a document's content
-  from the private evidence of AR-03 and removes `<ai-read-tag-id>`.
+  is not changed, the note is kept in private evidence and deleted,
+  `<ai-proposed-tag-id>` and `<ai-reject-tag-id>` are removed, and
+  `<ai-rejected-tag-id>` is added. The document is not read again until the
+  owner removes `<ai-rejected-tag-id>` and adds `<ai-request-tag-id>`.
+- **AR-05 Correct by hand.** To correct numbers, the owner edits the
+  content in Paperless and rejects the proposal. The service never
+  overwrites content without an acceptance of its own unchanged note.
+- **AR-06 Failure.** **Then** no note is added, `<ai-request-tag-id>` is
+  replaced with `<ai-failed-tag-id>`, and the log records the document
+  number and the reason, never text, when:
+  - the API returns an error or a refusal;
+  - the answer has no text block, is empty, or was cut by the token limit;
+    the answer is taken from text blocks only, and any thinking block is
+    ignored;
+  - the file exceeds `<max-file-size>` or `<max-pages>`: reason
+    `too_large`, and nothing is sent.
 
-### Account (AR-08 and AR-09)
+  The service never retries a failed document by itself. To retry, the
+  owner removes `<ai-failed-tag-id>` and adds `<ai-request-tag-id>`.
+- **AR-07 Evidence and restore.** The previous content and every proposal
+  note are kept in private evidence, mode `600`, for as long as the
+  document exists, and are included in the platform backup with the same
+  permissions. A documented command restores a document's content from that
+  evidence and removes `<ai-read-tag-id>`.
+
+### Account and access (AR-08 and AR-09)
 
 - **AR-08 Rights.** `<ai-reader-account>` views and changes only the medical
-  owner's documents, adds notes, and views and assigns only the AI tags. It
-  is not a superuser and has no global right beyond that. `model-init` keeps
-  these rights.
-- **AR-09 Access check.** A new `paperless-access-check.sh` profile proves
-  that the account sees only medical documents, no quotation and nothing
-  without owner, and cannot change documents of another owner.
+  owner's documents, adds and deletes its own notes, and views and assigns
+  only the AI tags. It is not a superuser and has no global right beyond
+  that. `model-init` keeps these rights. Tags are changed only with add and
+  remove operations, never by replacing a document's tag list, so tags the
+  account cannot see are never removed.
+- **AR-09 Access check.**
+  - A new `paperless-access-check.sh` profile proves that the account sees
+    only medical documents, no quotation and nothing without owner, and
+    cannot change documents of another owner.
+  - The `medical-reader` profile proves that the medical agent cannot read
+    document notes. If it can, the right is removed, or the owner accepts
+    the risk in writing in `docs/security/MEDICAL_AGENT_ACCESS.md`.
+  - Paperless search indexes notes (checked in Paperless-ngx 3.6.1), so a
+    proposal can be found by search while it waits. That exposure lasts
+    only until the decision, for at most `<pending-limit>` documents, and
+    the note is deleted after the decision.
 
 ### State and dashboard (AR-10 to AR-12)
 
 - **AR-10 State.** The score job derives an AI state for each document from
   the tag numbers it already reads: `none`, `requested`, `proposed`,
-  `read`, `rejected` or `failed`. It is published as the allowed label
-  `ai_state` on the per-document metrics. The score job's account and
-  endpoints do not change.
+  `read`, `rejected` or `failed`. Accepting is an owner action, not a state.
+  The state is published as the allowed label `ai_state` on the
+  per-document metrics. The score job's account and endpoints do not
+  change.
 - **AR-11 Dashboard.** **Paperless OCR Quality** gains:
   - count panels for `requested`, `proposed`, `read`, `rejected` and
     `failed`;
   - an **AI reading** table, same style as **Documents to review**: document
     number with its Paperless link, state, colour at baseline, current
-    colour, and time in the current state;
+    colour, and time in the current state. Its description says that the
+    score measures how the text reads, not whether it is correct, and that
+    correctness is measured by the human check;
   - an `AI state` column in **Documents to review**.
 - **AR-12 Score after reading.** A document with `<ai-read-tag-id>` is
   scored again in the next run. Its baseline keeps the local OCR score
   (SPRINT-023 OS-17), so the change against baseline shows the effect of
-  the reading. The score shows how the text reads, not whether it is
-  correct (SPIKE-004).
+  the reading. An image stays capped at yellow 79, so its change can be
+  `same` even when the reading improved. `SCORE_VERSION` does not change
+  during this Sprint: the version 3 baselines are the before and after
+  comparison.
+
+### Outbound access (AR-15)
+
+- **AR-15 Firewall.** **Given** the service container on
+  `<ai-egress-network>`, **then**:
+  - a HomeLab07 `firewalld` policy, versioned in the repository and applied
+    by the owner as root, allows from that network's bridge only TCP 443 to
+    `<ai-provider-ranges>` and the name resolution the container needs, and
+    rejects every other destination;
+  - the existing policy that rejects container traffic to host services
+    still applies;
+  - the bridge has a fixed name, so the policy does not depend on a
+    generated one;
+  - a read-only check, following the pattern of
+    `operation/cloudflare-ranges-check.sh`, confirms that the API name
+    resolves inside `<ai-provider-ranges>`, and the security audit runs it
+    and checks that the policy is active.
+
+  The provider states that these addresses do not change without notice.
+  When the check fails, the owner updates the ranges and the policy.
 
 ### Cost (AR-13)
 
@@ -160,11 +252,22 @@ searching in Paperless.
 
 ### Pilot (AR-14)
 
-- **AR-14 Pilot.** Before closure, the owner runs the platform backup as
-  root and confirms it. Then the owner asks for readings of up to 5 medical
-  documents from **Documents to review**, one at a time, and checks each
-  proposal against the PDF: values, units and dates, with the errors counted
-  in private evidence.
+- **AR-14 Pilot.** Before the pilot, the data-retention terms that apply
+  to the provider's API, and whether the organization has zero data
+  retention, are recorded in the closure record (SPIKE-004 question 12).
+  The owner runs the platform backup as root and confirms it. Then the owner asks for readings of these
+  documents, one at a time:
+
+  | Document | Why |
+  |---|---|
+  | 236 | Local OCR read nothing; the case where stage 1 showed invented numbers. Transcribed in the SPRINT-023 calibration. |
+  | 237 | Image with 29 % local error. Transcribed in the calibration. |
+  | 256, 258 | Monitoring captures with the signals of document 255 (64 % error). The medical team first confirms they are numeric readings, not graphs, and transcribes a fragment. A graph is replaced by another document with reason `density` or `image`, which is transcribed. |
+  | 284 | Control: a correct born-digital PDF, transcribed. Shows whether the AI adds errors to a document that was already right. |
+
+  For each document, private evidence records the character error rate and
+  the exact numbers of the local OCR and of the proposal against the
+  transcription.
 
 ## Architecture and security contracts
 
@@ -173,11 +276,11 @@ searching in Paperless.
   system, `cap_drop: ALL`, `no-new-privileges`, memory and PID limits.
 - Networks: `homelab07-internal` to reach Paperless, and
   `<ai-egress-network>`, a dedicated non-internal network used only by this
-  service, to reach the provider's API. No published port, no reverse
-  proxy route.
+  service, to reach the provider's API, limited by the firewall policy of
+  AR-15. No published port, no reverse proxy route.
 - The original file is downloaded to `tmpfs`, sent, and deleted. Document
-  text is held in memory only, except the proposal note in Paperless and
-  the AR-03 evidence.
+  text is held in memory only, except the proposal note in Paperless until
+  the decision, and the AR-07 evidence.
 - Logs hold document numbers, states, token counts and errors, never text,
   titles or the API key.
 - Spend is capped outside the service by the provider account's prepaid
@@ -187,24 +290,40 @@ searching in Paperless.
 
 ## Validation
 
-- Unit tests with synthetic documents and a fake Paperless and API: request,
-  proposal, accept, reject, failure, daily limit, restore, and no text in
-  logs or metrics.
-- `docker compose config`, the security audit with the new container, and
-  the access check of AR-09.
+- Unit tests with synthetic documents and a fake Paperless and API:
+  - request, proposal, accept, reject, failure, restore;
+  - the note is created by the service and its number stored; on accept or
+    reject it is deleted and kept in evidence;
+  - an acceptance is refused when the note was edited or the content
+    changed;
+  - a rejection leaves `<ai-rejected-tag-id>`;
+  - an answer with a thinking block first uses the text block;
+  - a cut or empty answer goes to `failed` without a note;
+  - with `<pending-limit>` proposals waiting, the next request waits;
+  - a file above the limits goes to `failed`, `too_large`, without an API
+    call;
+  - no text in logs or metrics.
+- `docker compose config`, the security audit with the new container and
+  the AR-15 policy, the ranges check, and the access checks of AR-09.
+- On the target host, from the service container: the provider's API
+  answers; a connection to another Internet address on port 443, to
+  another port of the API, and to a host service is rejected.
 - On the target host, with a synthetic medical document: the full cycle of
-  request, proposal, reject, request, proposal and accept; the original and
-  archive file checksums unchanged; the history entry present; the dashboard
-  states correct at each step; restore returns the previous content.
+  request, proposal, reject, request, proposal and accept; after each step,
+  tags other than the AI tags, custom fields, title and dates unchanged;
+  the original and archive file checksums unchanged; the history entry
+  present; the dashboard states correct at each step; the medical agent
+  cannot read the note; restore returns the previous content.
 - The pilot of AR-14.
 
 ## Rollback
 
 Stop and remove the service. Restore the content of each document with
-`<ai-read-tag-id>` from the AR-03 evidence, or keep it as the owner decides.
-Remove the AI tags, the account and the access-check profile, and deploy the
-previous dashboard template and score job. The original files were never
-changed.
+`<ai-read-tag-id>` from the AR-07 evidence, or keep it as the owner decides.
+Delete any remaining proposal notes, remove the AR-15 firewall policy, the
+`<ai-egress-network>` network, the AI tags, the account and its
+access-check profile, and deploy the previous dashboard template and
+score job. The original files were never changed.
 
 ## Closure record
 
