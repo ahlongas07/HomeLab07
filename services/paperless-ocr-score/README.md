@@ -73,11 +73,14 @@ versioned by `SCORE_VERSION` in `ocr_score.py`.
 `lab`: `P = 100 × (0.25 D + 0.30 R + 0.20 (1 − N) + 0.25 E)`; other kinds,
 `monitoring` included, share the weight of E among D, R and N. `monitoring`
 holds device readings and captures, which never have a reference range on the
-result line. A born-digital PDF is capped at `100 × T`. Green from 80, yellow
-from 60, red below. The reason is the signal that took the most points away;
-a document that scores 100 has no reason. Empty content scores 0, red, reason
-`density`; a document whose text or original could not be read is
-`unscored`.
+result line. A born-digital PDF scores `100 × T` only: its own text layer is
+the document. An image scores at most 79 (reason `image`), because image OCR
+can drop decimals that no text signal sees. Documents listed in
+`image-only.txt` score between 60 and 79, always yellow, reason `image_only`.
+Green from 80, yellow from 60, red below. The reason is the signal that took
+the most points away; a document that scores 100 has no reason. Empty content
+scores 0, red, reason `density`; a document whose text or original could not
+be read is `unscored`.
 
 T is a containment measure, not a symmetric similarity: a PDF whose own text
 layer covers only part of the document, with the rest added by Paperless OCR,
@@ -129,6 +132,9 @@ or tags.
   scope. Both are required: a missing or empty list fails the run.
 - `verified-sample.txt` (optional): one document ID per line, the documents
   whose text was checked by hand. The report marks them.
+- `image-only.txt` (optional): one document ID per line, the documents that
+  are mostly image (pictures, graphs) and whose text is not what they are
+  about. They stay yellow with reason `image_only`.
 
 `GRAFANA_PAPERLESS_URL` in `observability.env` holds the public Paperless
 origin for the dashboard links (see `services/observability/README.md`).

@@ -63,6 +63,15 @@ instead of defining its own measure. This Sprint comes before the Spike pilot.
     colour** with monitoring as its own row, and **Score distribution** in
     5-point bands (OS-23, OS-24);
   - the calibration sample is 10 documents (OS-07).
+- **Calibration result (owner and medical team, 2026-12-16).** The sample
+  showed perfect born-digital lab reports yellow only because the structure
+  rule cannot read their layout, and an image with a 29 % error green. Score
+  version 3 therefore scores a born-digital PDF by its text layer only, caps
+  every image at yellow 79, and keeps the documents the owner lists as
+  mostly image yellow with reason `image_only` (OS-03, OS-03b, OS-05). The
+  cut-offs 80 and 60 stay. The sample has no quotation: the score is not
+  used on quotations for now, so the difference is recorded instead of
+  adding two documents (OS-07).
 
 ## Placeholders and private values
 
@@ -186,19 +195,23 @@ checked by hand.
   lab:        P = 100 × (0.25 D + 0.30 R + 0.20 (1 − N) + 0.25 E)
   other kinds: the 0.25 of E is shared among D, R and N in proportion:
               P = 100 × (0.333 D + 0.400 R + 0.267 (1 − N))
-  born_digital: P = min(P, 100 × T)
+  born_digital: P = 100 × T                        (score version 3)
+  image:      P = min(P, 79)                       (score version 3)
   ```
 
-  The text-layer cap makes a born-digital PDF whose stored text no longer
-  matches its own text layer fall, which is the failure SPRINT-022 fixed.
+  A born-digital PDF is scored by how much of its own text layer Paperless
+  holds: that text is the document, so D, R, N and E add nothing, and a PDF
+  whose stored text no longer matches its layer falls, which is the failure
+  SPRINT-022 fixed. Version 1 and 2 applied T as a cap on the formula; the
+  calibration showed perfect lab PDFs held yellow by E.
   Weights are in the repository; they are not private. Calibration may
   change them; each change increases a score version, which is published.
   The score is rounded to a whole number, half up, and the colour comes
   from the rounded score.
 - **OS-03a Reason points.** The points a signal takes away are its weight ×
-  100 × (1 − D, 1 − R, N or 1 − E). For a `born_digital` document whose cap
-  applies, `text_layer` takes away the difference between the score before
-  and after the cap. Ties are broken in this order: `text_layer`,
+  100 × (1 − D, 1 − R, N or 1 − E). For a `born_digital` document,
+  `text_layer` takes away 100 × (1 − T). For an `image` the cap takes away
+  the points above 79, with reason `image`. Ties are broken in this order: `text_layer`,
   `structure`, `words`, `density`, noise. When the reason is noise, it names
   the part with the largest share: `noise_symbols`, `noise_split` or
   `noise_confusion`.
@@ -242,9 +255,19 @@ Score = 100 × (0.15 + 0.194 + 0.08 + 0.0625) = 48.66 → **49, red**. Reason:
 | N | 5 % of characters affected | 0.25 |
 | T | 70 % similar to the PDF's own text layer | 0.70 |
 
-Before the cap: 100 × (0.333 + 0.400 + 0.267 × 0.75) = 93.3. After the cap:
-min(93.3, 70) = **70, yellow**. Reason: `text_layer` (23.3 points), even
-though the other signals look healthy.
+Score = 100 × 0.70 = **70, yellow**. Reason: `text_layer` (30 points), even
+though the other signals look healthy. Version 1 and 2 reached the same score
+as a cap on the formula (93.3 → 70).
+
+- **OS-03b Images.** The OCR of photos and screens can lose decimal points
+  without any text signal noticing, so an `image` is never green: its score
+  is at most 79, reason `image` when the cap applies. Documents that are
+  mostly image, such as picture-only reports or a device graph capture, are
+  listed by the owner in private configuration; they score between 60 and
+  79, always yellow, with reason `image_only`, so they are not confused with
+  a yellow from doubtful OCR. This is an exception: by their measured error
+  (57 % and 64 % in the calibration) they would be red, but their text is
+  not what the document is about.
 
 - **OS-04 Traffic light.**
 
@@ -259,8 +282,9 @@ though the other signals look healthy.
 - **OS-05 Reason.** **Given** a scored document, **when** it is not green,
   **then** its reason is the signal that took the most points away from 100,
   one of `density`, `words`, `noise_symbols`, `noise_split`,
-  `noise_confusion`, `structure` or `text_layer`. Empty content has reason
-  `density` (OS-02). A document that scores 100 has no reason.
+  `noise_confusion`, `structure`, `text_layer`, `image` or `image_only`
+  (OS-03b). Empty content has reason `density` (OS-02). A document that
+  scores 100 has no reason.
 - **OS-06 Word lists and tests.**
   - The Spanish and English word lists come from a published source with a
     licence compatible with the repository, pinned by version and checksum.
@@ -270,8 +294,9 @@ though the other signals look healthy.
     letters, symbols, `O`/`0` and `l`/`1` confusion next to legitimate codes,
     a lab result with and without unit or range, empty content scoring 0
     for every kind and source, a text-layer mismatch, the weight sharing for
-    kinds other than `lab`, the reason, and an owner or type missing from
-    its map. No real document text enters the repository.
+    kinds other than `lab`, the reason, an owner or type missing from its
+    map, a born-digital PDF scored by T alone, the image cap and the
+    `image_only` list. No real document text enters the repository.
 
 ### Calibration (OS-07 to OS-09)
 
@@ -611,3 +636,44 @@ medical reader), `specs/observability.md`,
 document), and SPIKE-004: question 6 references the score and red cut-off
 of the `medical` scope, and question 7 compares baseline and current score
 on the documents Claude reads, beside the hand-checked errors.
+
+### Calibration (OS-07 to OS-09), 2026-12-16
+
+The medical team transcribed a fragment of page 1 of 10 documents from the
+original files, without patient identifiers. The transcriptions and the
+error script are private evidence. Character error rate (CER) is edits ÷
+reference length after collapsing whitespace; a number counts as exact when
+it appears unchanged in the Paperless content, in any position, so the
+count is lenient.
+
+| ID | Source | Kind | CER | Exact numbers | Version 2 | Version 3 |
+|---|---|---|---|---|---|---|
+| 284 | `born_digital` | `lab` | 0 % | 35 of 35 | yellow 75, `structure` | green 98 |
+| 215 | `born_digital` | `lab` | 0 % | 3 of 3 | yellow 74, `structure` | green 98 |
+| 189 | `born_digital` | `lab` | 0 % | 9 of 9 | yellow 74, `structure` | green 98 |
+| 196 | `born_digital` | `lab` | 0 % | none (qualitative results) | yellow 71, `structure` | green 96 |
+| 244 | `born_digital` | `monitoring` | 1.9 % | 8 of 8 | yellow 76, `density` | green 99 |
+| 231 | `scan` | `other` | 2.4 % | 5 of 5 (no value with unit) | green 100 | green 100 |
+| 237 | `image` | `imaging` | 29 % | 65 of 84 | green 91 | yellow 79, `image` |
+| 264 | `scan` | `imaging` | 56.8 % | 5 of 10 | yellow 63 | yellow 63, `image_only` |
+| 255 | `image` | `monitoring` | 63.6 % | 9 of 10 | yellow 74 | yellow 74, `image_only` |
+| 236 | `image` | `imaging` | 100 % | 0 of 7 | red 0 | red 0 |
+
+- OS-09 rules on version 3: no sample document with a wrong number is green;
+  every born-digital sample document whose content matches its PDF is green;
+  CER up to 3 % falls in green and above 10 % in yellow or red. The two
+  `image_only` documents are the recorded exception of OS-03b.
+- The archive moves from 62 green, 31 yellow and 1 red (version 2) to 76
+  green, 17 yellow and 1 red (version 3, rehearsed on 2026-12-16): 16 of the
+  yellow documents are images and one is a scan.
+- Deviation from OS-07: 5 `born_digital`, 2 `scan` and 3 `image`, 2 of them
+  `monitoring`, and no document from `quotations` or `other` scopes. The
+  score is not used on quotations for now.
+- Finding outside the score: born-digital device reports lose accented
+  letters and the `ti` ligature in their own PDF text layer (CER 1.9 % on
+  244), which breaks searches for accented words. T cannot see it, because
+  the layer itself is wrong.
+- Signals the team found the structure rule does not recognize: values with
+  an out-of-range mark (`* 1.03`), reference ranges on separate lines per
+  sex, and qualitative results. Version 3 no longer applies E to
+  born-digital PDFs, where all of these appeared.

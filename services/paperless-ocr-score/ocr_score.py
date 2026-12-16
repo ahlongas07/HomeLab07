@@ -50,7 +50,7 @@ from dataclasses import dataclass, field
 # --- Score model (OS-02 to OS-05) --------------------------------------------
 # Weights and scales are public; every change increases SCORE_VERSION (OS-03).
 
-SCORE_VERSION = 2
+SCORE_VERSION = 3
 
 DENSITY_FULL = 200        # non-space characters per page that count as full density
 WORDS_FULL = 0.85         # share of recognizable words that counts as full
@@ -63,6 +63,9 @@ WEIGHTS_OTHER = {name: WEIGHTS_LAB[name] / _REST for name in ("density", "words"
 
 GREEN_FROM = 80
 YELLOW_FROM = 60
+# OCR of photos and screens can drop decimals that no text signal sees, so an
+# image is never green; documents that are mostly image stay yellow (OS-03b).
+IMAGE_MAX = GREEN_FROM - 1
 
 COLOURS = ("green", "yellow", "red", "unscored")
 COLOUR_RANK = {"red": 0, "yellow": 1, "green": 2}
@@ -70,7 +73,8 @@ SCOPES = ("medical", "quotations", "other", "unowned")
 KINDS = ("lab", "imaging", "monitoring", "summary", "other")
 SOURCES = ("born_digital", "scan", "image", "other_format")
 CHANGES = ("improved", "same", "worse", "not_comparable")
-REASONS = ("density", "words", "noise_symbols", "noise_split", "noise_confusion", "structure", "text_layer")
+REASONS = ("density", "words", "noise_symbols", "noise_split", "noise_confusion", "structure", "text_layer",
+           "image", "image_only")
 SIGNALS = ("density", "words", "noise", "structure", "text_layer")
 # Grafana groups monitoring apart from the source formats (OS-24).
 FORMATS = SOURCES + ("monitoring",)
@@ -303,8 +307,10 @@ def colour_for(score):
     return "red"
 
 
-def score_document(content, pages, kind, source, known, lexicon=None, text_layer=None):
+def score_document(content, pages, kind, source, known, lexicon=None, text_layer=None, image_only=False):
     """Score one document. text_layer is the PDF's own text for born_digital."""
+    if image_only and (not content or not content.strip()):
+        return image_only_result(Result(score=0, signals=Signals()))
     if not content or not content.strip():
         # Empty content: 0, red, density, whatever the kind and source (OS-02).
         return Result(score=0, colour="red", reason="density",
@@ -318,31 +324,42 @@ def score_document(content, pages, kind, source, known, lexicon=None, text_layer
         signals.structure, signals.raw["structure"] = structure_signal(content, lexicon)
     if source == "born_digital" and text_layer is not None:
         signals.text_layer = text_layer_similarity(content, text_layer)
-    return combine(signals, kind)
+    result = combine(signals, kind, source)
+    return image_only_result(result) if image_only else result
 
 
-def combine(signals, kind):
+def combine(signals, kind, source=None):
     """Score, colour and reason from the signals (OS-03 to OS-05)."""
-    weights = WEIGHTS_LAB if kind == "lab" else WEIGHTS_OTHER
-    points = {
-        "density": weights["density"] * 100 * (1 - signals.density),
-        "words": weights["words"] * 100 * (1 - signals.words),
-        "noise": weights["noise"] * 100 * signals.noise,
-    }
-    if kind == "lab":
-        points["structure"] = weights["structure"] * 100 * (1 - (signals.structure or 0.0))
-    score = 100 - sum(points.values())
     if signals.text_layer is not None:
-        capped = min(score, 100 * signals.text_layer)
-        if capped < score:
-            points["text_layer"] = score - capped
-            score = capped
-
-    rounded = round_half_up(score)
-    # A document that lost no whole point has nothing to explain (OS-05).
-    reason = "" if rounded >= 100 else pick_reason(points, signals.noise_parts)
+        # A born-digital PDF is scored by how much of its own text Paperless
+        # holds: that text is the document, so the other signals add nothing.
+        points = {"text_layer": 100 * (1 - signals.text_layer)}
+    else:
+        weights = WEIGHTS_LAB if kind == "lab" else WEIGHTS_OTHER
+        points = {
+            "density": weights["density"] * 100 * (1 - signals.density),
+            "words": weights["words"] * 100 * (1 - signals.words),
+            "noise": weights["noise"] * 100 * signals.noise,
+        }
+        if kind == "lab":
+            points["structure"] = weights["structure"] * 100 * (1 - (signals.structure or 0.0))
+    rounded = round_half_up(100 - sum(points.values()))
+    if source == "image" and rounded > IMAGE_MAX:
+        points["image"] = rounded - IMAGE_MAX
+        rounded = IMAGE_MAX
+        reason = "image"
+    else:
+        # A document that lost no whole point has nothing to explain (OS-05).
+        reason = "" if rounded >= 100 else pick_reason(points, signals.noise_parts)
     return Result(score=rounded, colour=colour_for(rounded), reason=reason,
                   points=points, signals=signals)
+
+
+def image_only_result(result):
+    """Documents the owner lists as mostly image stay yellow, reason image_only (OS-03b)."""
+    score = min(max(result.score or 0, YELLOW_FROM), IMAGE_MAX)
+    return Result(score=score, colour=colour_for(score), reason="image_only",
+                  points=result.points, signals=result.signals)
 
 
 def pick_reason(points, noise_parts):
@@ -563,16 +580,24 @@ def load_lexicons():
     return lexicons
 
 
-def load_verified_sample():
-    path = os.path.join(config_root(), "verified-sample.txt")
+def load_id_list(name):
+    path = os.path.join(config_root(), name)
     try:
         with open(path, encoding="utf-8") as handle:
             lines = [line.split("#")[0].strip() for line in handle]
     except FileNotFoundError:
         return set()
     if any(line and not line.isdigit() for line in lines):
-        raise ConfigError("verified-sample.txt must hold one numeric document ID per line")
+        raise ConfigError(f"{name} must hold one numeric document ID per line")
     return {int(line) for line in lines if line}
+
+
+def load_verified_sample():
+    return load_id_list("verified-sample.txt")
+
+
+def load_image_only():
+    return load_id_list("image-only.txt")
 
 
 def load_known_words(candidates):
@@ -729,7 +754,7 @@ class Row:
     change: str = "not_comparable"
 
 
-def score_all(api, scope_map, kind_map, kind_tag_map, lexicons, workdir, max_original):
+def score_all(api, scope_map, kind_map, kind_tag_map, lexicons, workdir, max_original, image_only=frozenset()):
     """Read every visible document and score it. Returns rows by document ID."""
     documents = list(api.all_results("/api/documents/", fields=DOCUMENT_FIELDS, ordering="id"))
     vocabulary = set()
@@ -764,7 +789,8 @@ def score_all(api, scope_map, kind_map, kind_tag_map, lexicons, workdir, max_ori
             result = Result()
         else:
             result = score_document(content, document.get("page_count"), kind, source, known,
-                                    lexicons.get(scope), layer if source == "born_digital" else None)
+                                    lexicons.get(scope), layer if source == "born_digital" else None,
+                                    document_id in image_only)
         rows[document_id] = Row(document_id, document.get("title") or "", scope, kind, source, result)
         document["content"] = None
         layer = None
@@ -880,6 +906,7 @@ def score_documents():
     kind_tag_map = json_map("OCR_SCORE_KIND_TAG_MAP", KINDS, required=False)
     lexicons = load_lexicons()
     verified = load_verified_sample()
+    image_only = load_image_only()
     token = os.environ.get("PAPERLESS_OCR_SCORE_TOKEN", "")
     if not token:
         raise ConfigError("PAPERLESS_OCR_SCORE_TOKEN is required")
@@ -888,7 +915,7 @@ def score_documents():
     api = Paperless(paperless_url(), token)
     workdir = os.environ.get("OCR_SCORE_TMP", "/tmp")
     max_original = int(os.environ.get("OCR_SCORE_MAX_ORIGINAL_BYTES", str(100 << 20)))
-    rows = score_all(api, scope_map, kind_map, kind_tag_map, lexicons, workdir, max_original)
+    rows = score_all(api, scope_map, kind_map, kind_tag_map, lexicons, workdir, max_original, image_only)
 
     # Change is measured against the baseline as it was before this run.
     for row in rows.values():
@@ -1200,6 +1227,7 @@ def command_check():
     json_map("OCR_SCORE_KIND_TAG_MAP", KINDS, required=False)
     load_lexicons()
     load_verified_sample()
+    load_image_only()
     load_known_words({"clinica"})
     log("Configuration valid.")
     return 0

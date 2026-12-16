@@ -63,7 +63,32 @@ class WorkedExamples(unittest.TestCase):
         signals = oc.Signals(density=1, words=1, noise=0.25, text_layer=0.70)
         result = oc.combine(signals, "imaging")
         self.assertEqual((result.score, result.colour, result.reason), (70, "yellow", "text_layer"))
-        self.assertAlmostEqual(result.points["text_layer"], 23.33, places=2)
+        # Version 3: a born-digital PDF is scored by its text layer only.
+        self.assertEqual(set(result.points), {"text_layer"})
+        self.assertAlmostEqual(result.points["text_layer"], 30)
+
+    def test_born_digital_ignores_the_other_signals(self):
+        # A perfect lab PDF whose layout the structure rule cannot read.
+        signals = oc.Signals(density=0.3, words=0.9, noise=0, structure=0, text_layer=0.98)
+        result = oc.combine(signals, "lab", "born_digital")
+        self.assertEqual((result.score, result.colour, result.reason), (98, "green", "text_layer"))
+
+    def test_an_image_is_never_green(self):
+        signals = oc.Signals(density=1, words=1, noise=0)
+        result = oc.combine(signals, "imaging", "image")
+        self.assertEqual((result.score, result.colour, result.reason), (79, "yellow", "image"))
+        self.assertEqual(result.points["image"], 21)
+        self.assertEqual(oc.combine(signals, "imaging", "scan").score, 100)
+        low = oc.combine(oc.Signals(density=0.3, words=1, noise=0), "monitoring", "image")
+        self.assertEqual((low.score, low.reason), (77, "density"))
+
+    def test_mostly_image_documents_stay_yellow(self):
+        red = oc.image_only_result(oc.Result(score=41, colour="red", reason="density"))
+        green = oc.image_only_result(oc.Result(score=95, colour="green", reason=""))
+        self.assertEqual((red.score, red.colour, red.reason), (60, "yellow", "image_only"))
+        self.assertEqual((green.score, green.colour, green.reason), (79, "yellow", "image_only"))
+        empty = oc.score_document("  ", 1, "imaging", "scan", KNOWN, None, None, image_only=True)
+        self.assertEqual((empty.score, empty.colour, empty.reason), (60, "yellow", "image_only"))
 
     def test_weights_other_kinds_share_structure(self):
         self.assertAlmostEqual(sum(oc.WEIGHTS_OTHER.values()), 1)
@@ -126,7 +151,7 @@ class SyntheticTexts(unittest.TestCase):
         damaged = "paciente muestra valor " * 40
         healthy = oc.score_document(layer, 1, "imaging", "born_digital", KNOWN, None, layer)
         self.assertEqual(healthy.signals.text_layer, 1.0)
-        self.assertNotIn("text_layer", healthy.points)
+        self.assertEqual((healthy.score, healthy.reason), (100, ""))
         result = oc.score_document(damaged, 1, "imaging", "born_digital", KNOWN, None, layer)
         self.assertLess(result.signals.text_layer, 0.6)
         self.assertEqual(result.score, oc.round_half_up(100 * result.signals.text_layer))
@@ -309,6 +334,21 @@ class Maps(unittest.TestCase):
 
 
 class TermLists(unittest.TestCase):
+
+    def test_image_only_list(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.environ["OCR_SCORE_CONFIG"] = root
+            try:
+                self.assertEqual(oc.load_image_only(), set())
+                with open(os.path.join(root, "image-only.txt"), "w") as handle:
+                    handle.write("# mostly image\n255\n264  # ultrasound\n\n")
+                self.assertEqual(oc.load_image_only(), {255, 264})
+                with open(os.path.join(root, "image-only.txt"), "w") as handle:
+                    handle.write("255\nreport\n")
+                with self.assertRaises(oc.ConfigError):
+                    oc.load_image_only()
+            finally:
+                del os.environ["OCR_SCORE_CONFIG"]
 
     def test_missing_or_empty_required_term_list_fails(self):
         with tempfile.TemporaryDirectory() as root:
