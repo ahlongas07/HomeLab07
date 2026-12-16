@@ -388,11 +388,14 @@ On adopt, also state the scope of the adoption Sprint:
 The lab ran on the target host with paperless-gpt v0.31.0 pinned by digest
 and a disposable Paperless-ngx 3.6.1, holding three invented documents: a
 sharp lab report, the same report as a poor scan, and a photo of a medical
-device screen. The API key belonged to a dedicated key with a prepaid
-balance of 5 USD and auto-reload off, so spend could not exceed the balance.
-No real document, production token or production network was used. The
-lab's containers, networks, volumes, data and images were deleted at the end
-of the day; the owner revokes the key.
+device screen. The API key was a dedicated key on an account with a prepaid
+balance of 5 USD and auto-reload off, so spend could not exceed the balance;
+the Console offered no separate workspace, which is a deviation from the
+dedicated workspace of the constraints. No real document, production token
+or production network was used. The lab's containers, networks, volumes,
+data and images, including the copy of the key on the target host, were
+deleted at the end of the day. The owner keeps the key active for now; it
+is held only in the Console.
 
 Local OCR baseline: the sharp report gave every value, 10 of 10; the poor
 scan and the screen photo gave no text.
