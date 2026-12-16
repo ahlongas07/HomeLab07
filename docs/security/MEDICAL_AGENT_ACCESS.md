@@ -18,6 +18,15 @@ passed (12 of 12 checks). Rationale and limits:
 - Accepted risk: the token grants access without a second factor; it is
   stored only in the agent's private environment and rotated as described
   below.
+- Accepted risk (owner, 2026-12-16, for [SPRINT-024](../../sprints/SPRINT-024.md)):
+  in Paperless-ngx 3.6.1 an account that can view a document also receives
+  its notes with the document and note fragments in search results; the
+  `view_note` right guards only the notes endpoint. The agent can therefore
+  read an AI proposal note that the owner has not reviewed yet. The
+  exposure lasts only until the owner accepts or rejects the proposal, for
+  at most the configured number of pending proposals, and the note is
+  deleted after the decision. The agent sees the AI-read tag on documents
+  whose text was read by AI and checked by the owner.
 - No Cloudflare exception is created. The proxied route keeps the edge policy
   in [EDGE_POLICY.md](EDGE_POLICY.md), including the Cloudflare-only access
   list on the origin.

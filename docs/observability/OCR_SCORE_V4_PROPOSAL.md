@@ -1,6 +1,7 @@
 # Paperless OCR Score Version 4 — Proposal
 
-**Status:** Proposal kept for impact review; not a Sprint and not approved.
+**Status:** Proposal kept for impact review at the owner's request
+(2026-12-16); not a Sprint and not approved.
 
 **Depends On:** [SPRINT-023](../../sprints/SPRINT-023.md) (score version 3,
 job, baselines, dashboard, calibration).

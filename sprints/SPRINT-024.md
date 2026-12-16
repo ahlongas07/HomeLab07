@@ -1,7 +1,7 @@
 # SPRINT-024 — Reviewed AI Reading for the Medical Archive
 
-**Status:** Proposed — reviewed by the Paperless team 2026-12-16; approved
-with changes
+**Status:** Approved 2026-12-16 after two Paperless team reviews; not
+started
 
 **Classification:** Platform Capability
 
@@ -51,6 +51,21 @@ with changes
   filtering client were considered and set aside: the gateway would see
   medical text and does not stop other outbound traffic, and the client is
   a large component for one service.
+- **Accepted risks (owner, 2026-12-16).**
+  - Notes: in Paperless-ngx 3.6.1 an account that can view a document
+    receives its notes with the document and in search fragments, so the
+    medical agent can read a proposal before the owner's decision. Accepted
+    for at most `<pending-limit>` documents until the decision, and recorded
+    in `docs/security/MEDICAL_AGENT_ACCESS.md` (AR-09).
+  - DNS: the container resolves names through Docker's DNS on the host, so
+    the AR-15 policy does not close outbound data through DNS queries.
+    Accepted as low risk for this service (AR-15).
+- **Second Paperless team review (2026-12-16).** Included: the content
+  after acceptance carries an origin line and no proposal header (AR-03),
+  the pilot acceptance rule (AR-14), the time in state published by the
+  service (AR-13), the note exposure check (AR-09), the persistent state
+  folder (AR-02), and the medical agent's view of `<ai-read-tag-id>`
+  (AR-09).
 - **Paperless team review (2026-12-16).** The team approved the design with
   changes, all included below: the proposal note is removed after the
   decision and hidden from other readers (AR-02, AR-09), a lasting
@@ -136,7 +151,10 @@ searching in Paperless.
     tables, one value per line with its unit and range, in the order of the
     PDF;
   - stores the note number and a hash of the note text and of the
-    document's current content;
+    document's current content in its private state folder, files mode
+    `600` in folders mode `700`, like the score job's baselines; the folder
+    survives restarts and is included in the platform backup with the
+    AR-07 evidence;
   - replaces `<ai-request-tag-id>` with `<ai-proposed-tag-id>`, and changes
     nothing else.
 - **AR-03 Accept.** **Given** a document with `<ai-proposed-tag-id>` and
@@ -147,9 +165,11 @@ searching in Paperless.
     proposal, the acceptance is refused and the document goes to `failed`
     with that reason;
   - otherwise it keeps the current content and the note in private
-    evidence, mode `600`, replaces the content with the note text, deletes
-    the note, removes `<ai-proposed-tag-id>` and `<ai-accept-tag-id>`, and
-    adds `<ai-read-tag-id>`.
+    evidence, mode `600`, replaces the content with the transcribed text
+    only, without the proposal header, preceded by one line "Leído por IA
+    (`<ai-model>`, date), revisado por el dueño (date)", deletes the note,
+    removes `<ai-proposed-tag-id>` and `<ai-accept-tag-id>`, and adds
+    `<ai-read-tag-id>`.
 
   The change appears in the Paperless history under `<ai-reader-account>`.
 - **AR-04 Reject.** **Given** `<ai-reject-tag-id>`, **then** the content
@@ -190,13 +210,19 @@ searching in Paperless.
   - A new `paperless-access-check.sh` profile proves that the account sees
     only medical documents, no quotation and nothing without owner, and
     cannot change documents of another owner.
-  - The `medical-reader` profile proves that the medical agent cannot read
-    document notes. If it can, the right is removed, or the owner accepts
-    the risk in writing in `docs/security/MEDICAL_AGENT_ACCESS.md`.
-  - Paperless search indexes notes (checked in Paperless-ngx 3.6.1), so a
-    proposal can be found by search while it waits. That exposure lasts
-    only until the decision, for at most `<pending-limit>` documents, and
-    the note is deleted after the decision.
+  - Notes and the medical agent. In the Paperless-ngx 3.6.1 code, the
+    `view_note` right guards only the notes endpoint: a document returned by
+    the documents API carries its notes, and search results carry note
+    fragments, to any account that can view the document. Search indexes
+    notes. With a synthetic document, the `medical-reader` profile records
+    whether the medical agent sees a proposal through the notes endpoint,
+    the document itself or search, and that the same search no longer finds
+    the note text after the note is deleted. Any exposure lasts only until
+    the decision, for at most `<pending-limit>` documents; the owner
+    accepted it in `docs/security/MEDICAL_AGENT_ACCESS.md`.
+  - The medical agent views `<ai-read-tag-id>`, so it knows that a text was
+    produced by AI and checked by a person, and no other AI tag. `model-init`
+    keeps that right, and the `medical-reader` profile checks it.
 
 ### State and dashboard (AR-10 to AR-12)
 
@@ -211,7 +237,8 @@ searching in Paperless.
     `failed`;
   - an **AI reading** table, same style as **Documents to review**: document
     number with its Paperless link, state, colour at baseline, current
-    colour, and time in the current state. Its description says that the
+    colour, and time in the current state, from the AR-13 metric. Its
+    description says that the
     score measures how the text reads, not whether it is correct, and that
     correctness is measured by the human check;
   - an `AI state` column in **Documents to review**.
@@ -240,6 +267,8 @@ searching in Paperless.
     resolves inside `<ai-provider-ranges>`, and the security audit runs it
     and checks that the policy is active.
 
+  Name resolution goes through Docker's DNS on the host, which the policy
+  does not restrict; the owner accepted that outbound path as low risk.
   The provider states that these addresses do not change without notice.
   When the check fails, the owner updates the ranges and the policy.
 
@@ -247,7 +276,9 @@ searching in Paperless.
 
 - **AR-13 Metrics.** The service publishes readings, failures, input and
   output tokens and an estimated cost, per day and per month, through the
-  textfile pattern of the score job. The **Operations** dashboard shows its
+  textfile pattern of the score job. For each document whose AI state is
+  not `none`, it also publishes the time of the last state change it made
+  or saw, labelled only with `document_id` and `ai_state`. The **Operations** dashboard shows its
   status and last success. No text or title reaches metrics.
 
 ### Pilot (AR-14)
@@ -255,8 +286,8 @@ searching in Paperless.
 - **AR-14 Pilot.** Before the pilot, the data-retention terms that apply
   to the provider's API, and whether the organization has zero data
   retention, are recorded in the closure record (SPIKE-004 question 12).
-  The owner runs the platform backup as root and confirms it. Then the owner asks for readings of these
-  documents, one at a time:
+  The owner runs the platform backup as root and confirms it. Then the
+  owner asks for readings of these documents, one at a time:
 
   | Document | Why |
   |---|---|
@@ -267,7 +298,11 @@ searching in Paperless.
 
   For each document, private evidence records the character error rate and
   the exact numbers of the local OCR and of the proposal against the
-  transcription.
+  transcription. In the pilot, a proposal is accepted only when every
+  number, unit and date matches the PDF; otherwise it is rejected, and the
+  owner corrects the content by hand when needed (AR-05). The proposal for
+  284 is measured and rejected, because its text is already correct. The
+  closure record states, per document, accepted or rejected and why.
 
 ## Architecture and security contracts
 
@@ -302,6 +337,10 @@ searching in Paperless.
   - with `<pending-limit>` proposals waiting, the next request waits;
   - a file above the limits goes to `failed`, `too_large`, without an API
     call;
+  - after an acceptance, the content has no proposal header and starts with
+    the origin line;
+  - the time of the last state change is published per document;
+  - after a restart with a proposal waiting, accept and reject still work;
   - no text in logs or metrics.
 - `docker compose config`, the security audit with the new container and
   the AR-15 policy, the ranges check, and the access checks of AR-09.
@@ -312,8 +351,10 @@ searching in Paperless.
   request, proposal, reject, request, proposal and accept; after each step,
   tags other than the AI tags, custom fields, title and dates unchanged;
   the original and archive file checksums unchanged; the history entry
-  present; the dashboard states correct at each step; the medical agent
-  cannot read the note; restore returns the previous content.
+  present; the dashboard states correct at each step; the medical agent's
+  view of the note, by the notes endpoint, the document and search, before
+  and after its deletion (AR-09); the medical agent sees `<ai-read-tag-id>`
+  and no other AI tag; restore returns the previous content.
 - The pilot of AR-14.
 
 ## Rollback
