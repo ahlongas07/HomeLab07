@@ -70,10 +70,12 @@ class FakePaperless:
         return [dict(n) for n in self.notes_by_doc.get(document_id, [])]
 
     def add_note(self, document_id, text):
+        """Like Paperless-ngx 3.6.1: the answer lists the notes as they were before."""
         self.calls.append(("add_note", document_id))
+        stale = self.notes(document_id)
         self.next_note += 1
         self.notes_by_doc.setdefault(document_id, []).append({"id": self.next_note, "note": text})
-        return self.notes(document_id)
+        return stale
 
     def delete_note(self, document_id, note_id):
         self.calls.append(("delete_note", document_id))
@@ -190,6 +192,25 @@ class RequestTest(ReaderCase):
         self.assertEqual(self.reader.calls, 0)
         self.assertEqual(state["states"]["1"]["state"], "rejected")
         self.assertEqual(state["states"]["2"]["state"], "failed")
+
+    def test_a_same_text_note_already_present_is_never_taken(self):
+        """The new note is the one that was not there before, even with the same text."""
+        self.api.add(1, [TAGS["request"]])
+        old_text = f"{ar.PROPOSAL_HEADER} · model-under-test · 2027-01-15\n\n{AI_TEXT}"
+        self.api.notes_by_doc[1] = [{"id": 400, "note": old_text}]
+        state = self.check()
+        self.assertEqual(state["pending"]["1"]["note_id"], 501)
+
+    def test_note_not_found_fails_and_counts_the_reading(self):
+        self.api.add(1, [TAGS["request"]])
+        self.api.add_note = lambda document_id, text: []  # the note never appears
+        state = self.check()
+        self.assertEqual(set(self.api.documents[1]["tags"]), {TAGS["failed"]})
+        self.assertEqual(state["pending"], {})
+        self.assertEqual(state["usage"]["2027-01-15"]["readings"], 1)
+        self.assertEqual(state["usage"]["2027-01-15"]["input_tokens"], 1700)
+        self.check()
+        self.assertEqual(self.reader.calls, 1)
 
     def test_lost_tag_change_never_reads_twice(self):
         self.api.add(1, [TAGS["request"]])

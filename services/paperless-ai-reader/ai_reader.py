@@ -45,7 +45,7 @@ STATES = ("requested", "proposed", "rejected", "read", "failed")
 STATE_ORDER = (("failed", "failed"), ("proposed", "proposed"), ("rejected", "rejected"),
                ("request", "requested"), ("read", "read"))
 FAILURE_REASONS = ("api_error", "refusal", "cut", "empty", "too_large", "unsupported_format",
-                   "no_proposal", "note_changed", "content_changed", "paperless_refused")
+                   "no_proposal", "note_changed", "content_changed", "paperless_refused", "note_not_found")
 THINKING_MODES = ("disabled", "between_tools")
 PERIODS = ("day", "month")
 
@@ -515,16 +515,23 @@ class Run:
         del data
         self.usage()["readings"] += 1
         self.count_tokens(answer)
+        # A reading is paid for: it is recorded before anything else can fail.
+        self.save()
         if reason:
             return self.fail(document_id, reason)
 
         proposed_at = today(self.now)
         note_text = f"{PROPOSAL_HEADER} · {self.config.model} · {proposed_at}\n\n{answer.text}"
-        notes = self.api.add_note(document_id, note_text)
-        ours = [n["id"] for n in notes if n.get("note") == note_text and isinstance(n.get("id"), int)]
-        if not ours:
-            raise ApiError(f"the note of document {document_id} was not returned after it was added")
-        self.state["pending"][key] = {"note_id": max(ours), "note_sha": sha256(note_text),
+        before = {n.get("id") for n in self.api.notes(document_id)}
+        self.api.add_note(document_id, note_text)
+        # Paperless answers the creation with the notes as they were before it,
+        # so the new note is found by reading the notes again.
+        ours = [n["id"] for n in self.api.notes(document_id)
+                if n.get("id") not in before and n.get("note") == note_text and isinstance(n.get("id"), int)]
+        if len(ours) != 1:
+            # Never read again by itself: the owner decides after a failure.
+            return self.fail(document_id, "note_not_found")
+        self.state["pending"][key] = {"note_id": ours[0], "note_sha": sha256(note_text),
                                       "content_sha": content_sha, "model": self.config.model,
                                       "proposed_at": proposed_at, "applied": False}
         self.save()
