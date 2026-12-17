@@ -438,5 +438,19 @@ Deviations and findings:
 - A document read and accepted before the score job's first run of it gets
   its baseline from the AI text, not from the local OCR. The pilot documents
   already have baselines.
-- AR-14 pilot not run yet: data-retention terms, the owner's backup and the
-  medical team's transcriptions of 235 and 272 come first.
+- AR-14 pilot not run yet.
+
+### Before the pilot (AR-14), 2026-12-17
+
+- Data retention (SPIKE-004 question 12), from the provider console's data
+  controls: retention is on, the organization default. Inputs, outputs and
+  other data are kept for 30 days and may be accessed by the provider for
+  safety and security purposes. Zero data retention is not enabled; it needs
+  an arrangement with the provider. Inference runs with global routing, no
+  region restriction; the workspace stores data in the United States.
+- Backup: the owner's platform backup of the morning of 2026-12-17. Since
+  then no document content changed: `model-init` added the account, tags and
+  permissions, and the test document was deleted.
+- Transcriptions of the five pilot documents are in private evidence, next
+  to the comparison script. The medical team compares each proposal itself
+  with the same script.
