@@ -293,8 +293,13 @@ searching in Paperless.
   |---|---|
   | 236 | Local OCR read nothing; the case where stage 1 showed invented numbers. Transcribed in the SPRINT-023 calibration. |
   | 237 | Image with 29 % local error. Transcribed in the calibration. |
-  | 256, 258 | Monitoring captures with the signals of document 255 (64 % error). The medical team first confirms they are numeric readings, not graphs, and transcribes a fragment. A graph is replaced by another document with reason `density` or `image`, which is transcribed. |
+  | 235 | An image of a report, yellow by the image rule. Local OCR: 69.6 % character error, 0 of 76 numbers exact. Transcribed by the medical team. |
+  | 272 | A photographed measurement sheet, yellow by the image rule. Local OCR: 66.8 % character error, 39 of 53 numbers exact, and reference ranges read wrong. Transcribed by the medical team. |
   | 284 | Control: a correct born-digital PDF, transcribed. Shows whether the AI adds errors to a document that was already right. |
+
+  The medical team found that 256 and 258, first chosen as monitoring
+  captures, are graphs, and replaced them with 235 and 272 as this requirement
+  foresaw (2026-12-17).
 
   For each document, private evidence records the character error rate and
   the exact numbers of the local OCR and of the proposal against the
@@ -434,4 +439,4 @@ Deviations and findings:
   its baseline from the AI text, not from the local OCR. The pilot documents
   already have baselines.
 - AR-14 pilot not run yet: data-retention terms, the owner's backup and the
-  medical team's transcriptions of 256 and 258 come first.
+  medical team's transcriptions of 235 and 272 come first.
