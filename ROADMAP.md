@@ -48,7 +48,7 @@ The README links here instead of maintaining a separate sprint summary.
 | SPIKE-002 — Identity Source of Truth and SSO | In progress; redirect recovery validation pending | Complete the documented redirect and local recovery validation. |
 | SPIKE-003 — Observability Depth and NAS Command Center | Track A completed through Sprint 014; remaining tracks proposed | Defer other tracks pending separate scope approval. |
 | SPIKE-004 — AI Assistance for the Medical Archive | Completed 2026-12-16; paperless-gpt not adopted | None. Reviewed AI reading continues in Sprint 024. |
-| Sprint 024 — Reviewed AI Reading for the Medical Archive | In progress; implemented in the repository 2026-12-17 | Target host deployment, validation and pilot. |
+| Sprint 024 — Reviewed AI Reading for the Medical Archive | In progress; deployed and validated on the target host 2026-12-17 | AR-14 pilot. |
 
 No other Sprint is designated active. Items described as proposed, deferred or
 pending validation must not be treated as completed work.

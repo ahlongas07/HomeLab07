@@ -1,7 +1,7 @@
 # SPRINT-024 — Reviewed AI Reading for the Medical Archive
 
-**Status:** In progress — implemented in the repository 2026-12-17; target
-host deployment and validation pending
+**Status:** In progress — deployed and validated on the target host
+2026-12-17; AR-14 pilot pending
 
 **Classification:** Platform Capability
 
@@ -372,3 +372,66 @@ Record outcome, sanitized validation summary, deviations and residual work here.
 Detailed private evidence remains in its approved private location.
 Update the affected living specification under `/specs` before marking this
 Sprint complete.
+
+### Target host validation, 2026-12-17
+
+Deployment:
+
+- The owner applied the `hl07-ai-egress` policy as root; `firewall-cmd`
+  showed priority `-100`, target `CONTINUE`, ingress `docker`, egress `ANY`
+  and the three rules. `model-init` created `<ai-reader-account>`, the seven
+  AI tags and the workflow with the reader as viewer and changer, and
+  granted view and change on 90 exams. The private configuration, the
+  reader's token and the API key file were set; the key file is mode `600`.
+- Image: 86 MB, SDK 2.22.0 pinned by hash, pip removed. Trivy: no finding in
+  the Python packages; one HIGH in `sqlite-libs` of the Alpine base shared
+  with the score job, unused by both.
+
+Checks:
+
+| Requirement | Result |
+|---|---|
+| AR-15 egress | From the reader network: the API answers on 443; the API on 80, another Internet address on 443, direct DNS on 53, the bridge gateway and the host LAN address are refused. Name resolution works through Docker's DNS (accepted risk). `ai-provider-ranges-check.sh` passes |
+| AR-08, AR-09 `ai-reader` profile | 16/16: 90 documents of one owner, exactly the 7 AI tags, every other endpoint `403`, a write to another owner's document refused |
+| AR-09 `medical-reader` profile | 12/12: the agent views the AI read tag and no other AI tag; the notes endpoint answers `403` |
+| AR-09 note exposure | With a proposal waiting, the note arrived with the document to the medical agent (1 of 91). A plain search for a word only in the note did not find it; a `notes:` search, or a word also in the content, returned note fragments. The search after the note's deletion was not repeated before the test document was deleted |
+| Security audit, status | 42 pass, 0 failure; the reader is healthy |
+| Score and dashboards | The score job published `ai_state`; the reader published its counts and state times; the rendered dashboard holds the AI panels with the Paperless address; the stale alert loaded |
+
+Cycle on a synthetic medical image (an invented lab report), entered through
+the medical sync, which also proved that the new workflow gives the reader
+view and change and the agent view without manual steps:
+
+- request → one proposal note; every value, unit and range matched the
+  image; content, original and archive checksums, title, date and custom
+  fields unchanged;
+- reject → note kept in evidence and deleted, content unchanged, rejected tag;
+- request again → one proposal; accept → content is the origin line and the
+  transcription without the proposal header, read tag set, note deleted,
+  previous content in evidence, content and tag changes under
+  `<ai-reader-account>` in the Paperless history (the note deletion is logged
+  without a user by Paperless);
+- `restore` → the local OCR content back, same hash, read tag removed.
+
+The test document, its source file and its evidence were deleted afterwards.
+
+Deviations and findings:
+
+- Defect found and fixed: Paperless answers a note creation with the notes as
+  they were before it, so the first proposal was not found, the check ended
+  without saving, and the next check read the document again and kept the
+  older of two identical notes. The reader now reads the notes again and
+  takes only the new note with its exact text, records the reading before
+  adding the note, and fails the document (`note_not_found`) instead of
+  reading again; the test fake now answers like Paperless.
+- The original file is held in memory instead of the `tmpfs`; it never
+  reaches a disk.
+- The backup treats the reader as optional: without its container, the
+  preflight warns instead of failing.
+- The API key mount refuses a missing file, after Docker created a folder in
+  its place once.
+- A document read and accepted before the score job's first run of it gets
+  its baseline from the AI text, not from the local OCR. The pilot documents
+  already have baselines.
+- AR-14 pilot not run yet: data-retention terms, the owner's backup and the
+  medical team's transcriptions of 256 and 258 come first.
