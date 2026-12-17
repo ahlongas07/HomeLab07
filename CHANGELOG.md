@@ -57,6 +57,24 @@
 
 ### Added
 
+- Add the Paperless AI reader (Sprint 024): on the owner's request tag, it
+  reads a medical document with the accepted provider, thinking off, and
+  proposes the text as a Paperless note; the content changes only after the
+  owner accepts that unchanged note, with an origin line, and the previous
+  content is kept in private evidence for `restore`. Seven owner-owned AI
+  tags are the controls; daily and pending-review limits; failures never
+  retry by themselves; logs and metrics hold no text. The provider's official
+  SDK is pinned by hash. `model-init` reconciles its account, the tags and the
+  workflow; the medical agent views only the AI read tag. The score job
+  publishes each document's AI state; **Paperless OCR Quality** shows AI
+  reading counts, an AI state column and the AI reading documents; the
+  Operations dashboard and the batch alerts include the reader. The host
+  firewall policy `hl07-ai-egress` limits its outbound traffic to the
+  provider's published ranges on 443, checked by
+  `operation/ai-provider-ranges-check.sh` and the security audit; the
+  `ai-reader` access-check profile proves its reach. The backup stops it
+  around Paperless.
+
 - Score how well Paperless-ngx reads every document (Sprint 023): the
   `paperless-ocr-score` container checks Paperless for changes every hour,
   scores at least once a day and gives each document a score from 0 to

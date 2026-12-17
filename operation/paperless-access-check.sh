@@ -1,12 +1,20 @@
 #!/usr/bin/env bash
 
-# Read-only isolation checks for a Paperless-ngx API token (Sprints 019, 020, 022 and 023).
+# Read-only isolation checks for a Paperless-ngx API token (Sprints 019, 020, 022, 023 and 024).
 #
-# Usage: ./operation/paperless-access-check.sh juanchoai|medical-reader|cotizaciones-lectores|ocr-score
+# Usage: ./operation/paperless-access-check.sh juanchoai|medical-reader|cotizaciones-lectores|ocr-score|ai-reader
 #
 # The ocr-score profile is the opposite of the others: the scoring account
 # must see every document (compared with the database count, read without a
 # token) and nothing else, and a write with its token must be refused.
+#
+# The ai-reader profile (Sprint 024, AR-09) proves that the AI reader sees only
+# one owner's documents and the AI tags, and cannot write to a document of
+# another owner. With the AI tags configured, medical-reader also proves that
+# the medical agent views the AI read tag and no other AI tag, and reports how
+# many documents carry notes it receives with the document (an accepted risk).
+# The AI tag names are read from SYNC_AI_TAGS in the private medical sync
+# environment; they are never printed.
 #
 # Custom field names are visible to every user with the model permission, so
 # any name outside the private allowlist fails. The allowlist is
@@ -22,9 +30,9 @@ readonly CONTAINER="homelab07-paperless-ngx"
 readonly profile="${1:-}"
 
 case "${profile}" in
-    juanchoai | medical-reader | cotizaciones-lectores | ocr-score) ;;
+    juanchoai | medical-reader | cotizaciones-lectores | ocr-score | ai-reader) ;;
     *)
-        echo "Usage: $0 juanchoai|medical-reader|cotizaciones-lectores|ocr-score" >&2
+        echo "Usage: $0 juanchoai|medical-reader|cotizaciones-lectores|ocr-score|ai-reader" >&2
         exit 2
         ;;
 esac
@@ -50,6 +58,13 @@ import json, sys, unicodedata, urllib.error, urllib.request
 
 profile, token = sys.argv[1], sys.stdin.readline().strip()
 database_total = int(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3].isdigit() else None
+foreign_document = int(sys.argv[4]) if len(sys.argv) > 4 and sys.argv[4].isdigit() else None
+try:
+    # The environment file quotes the JSON value with single quotes.
+    raw_ai_tags = sys.argv[5].strip().strip("'") if len(sys.argv) > 5 else ""
+    ai_tags = json.loads(raw_ai_tags) if raw_ai_tags else {}
+except json.JSONDecodeError:
+    ai_tags = {}
 nfc = lambda name: unicodedata.normalize("NFC", name).strip()
 allowed = {nfc(line) for line in sys.argv[2].splitlines() if line.strip() and not line.startswith("#")}
 BASE = "http://localhost:8000"
@@ -142,6 +157,31 @@ elif profile == "cotizaciones-lectores":
               "refused" if objects is None else f"{len(objects)} visible, {len(seen - names)} unexpected, {len(names - seen)} missing")
     status, data = get("/api/correspondents/")
     check("MQ-16", "/api/correspondents/ none visible", status == 403 or (status == 200 and data.get("count") == 0), f"HTTP {status}")
+elif profile == "ai-reader":
+    documents = items("/api/documents/")
+    owners = {d.get("owner") for d in documents or []}
+    check("AR-08", "documents visible only of one owner",
+          bool(documents) and len(owners) == 1 and None not in owners,
+          "refused" if documents is None else f"{len(documents)} visible, {len(owners)} owners")
+    tags = items("/api/tags/")
+    names = {nfc(t.get("name", "")) for t in tags or []}
+    expected = {nfc(n) for n in ai_tags.values()}
+    check("AR-08", "tags visible are exactly the AI tags", bool(expected) and tags is not None and names == expected,
+          "refused" if tags is None else f"{len(names)} visible, {len(names - expected)} unexpected, {len(expected - names)} missing")
+    check("AR-08", "AI tags owned by the exam owner",
+          tags is not None and len(owners) == 1 and all(t.get("owner") in owners for t in tags),
+          "refused" if tags is None else f"{sum(t.get('owner') not in owners for t in tags)} of another owner")
+    for path in ("/api/tasks/", "/api/users/", "/api/groups/", "/api/mail_accounts/", "/api/workflows/",
+                 "/api/config/", "/api/correspondents/", "/api/document_types/", "/api/storage_paths/",
+                 "/api/custom_fields/"):
+        status, _ = get(path)
+        check("AR-08", f"{path} refused", status == 403, f"HTTP {status}")
+    if foreign_document is not None:
+        # An empty change: if it were accepted, nothing would change.
+        status = write_status("PATCH", f"/api/documents/{foreign_document}/", {})
+        check("AR-09", "a write to another owner's document is refused", status in (403, 404), f"HTTP {status}")
+    else:
+        check("AR-09", "a write to another owner's document is refused", False, "no other owner's document to try")
 elif profile == "ocr-score":
     documents = items("/api/documents/")
     check("OS-12", "every document visible",
@@ -173,6 +213,18 @@ else:
               "refused" if objects is None else f"{len(objects)} visible, {foreign} of another owner")
     value = count("/api/documents/")
     check("ISO-06", "exams still visible", isinstance(value, int) and value > 0, value)
+    if ai_tags:
+        names = {nfc(t.get("name", "")) for t in tags or []}
+        read = nfc(ai_tags.get("read", ""))
+        others = {nfc(n) for key, n in ai_tags.items() if key != "read"}
+        check("AR-09", "AI read tag visible", read in names, "visible" if read in names else "not visible")
+        check("AR-09", "no other AI tag visible", not names & others, f"{len(names & others)} visible")
+        documents = items("/api/documents/") or []
+        status, _ = get(f"/api/documents/{documents[0]['id']}/notes/") if documents else (None, None)
+        check("AR-09", "notes endpoint refused", status == 403, f"HTTP {status}")
+        # Accepted risk (docs/security/MEDICAL_AGENT_ACCESS.md): notes arrive with the document.
+        with_notes = sum(1 for d in documents if d.get("notes"))
+        print(f"INFO AR-09 documents whose notes arrive with the document: {with_notes} of {len(documents)}")
 
 # An object without owner is visible to every user with the model permission.
 for path in ("/api/documents/", "/api/tags/", "/api/correspondents/", "/api/document_types/"):
@@ -181,8 +233,8 @@ for path in ("/api/documents/", "/api/tags/", "/api/correspondents/", "/api/docu
         unowned = sum(1 for o in objects if o.get("owner") is None)
         check("MQ-19", f"{path} nothing without owner", unowned == 0, unowned)
 
-# The scoring account sees no custom field at all (OS-11, checked above).
-if profile != "ocr-score":
+# The scoring account and the AI reader see no custom field at all (checked above).
+if profile not in ("ocr-score", "ai-reader"):
     fields = items("/api/custom_fields/")
     unknown = None if fields is None else sum(1 for f in fields if nfc(f.get("name", "")) not in allowed)
     check("MQ-21", "custom field names in the allowlist", fields is not None and unknown == 0,
@@ -200,8 +252,23 @@ if [[ "${profile}" == "ocr-score" ]]; then
     database_total="$(docker exec "${CONTAINER}" sh -c 'cd /usr/src/paperless/src && python3 manage.py shell -c "from documents.models import Document; print(Document.objects.count())" 2>/dev/null' | tail -n 1)"
 fi
 
+# A document of another owner than the exams, for the ai-reader write check: only its number.
+foreign_document=""
+if [[ "${profile}" == "ai-reader" ]]; then
+    foreign_document="$(docker exec "${CONTAINER}" sh -c 'cd /usr/src/paperless/src && python3 manage.py shell -c "
+from documents.models import Document, Tag
+owners = set(Tag.objects.filter(name=\"medico\").values_list(\"owner_id\", flat=True))
+other = Document.objects.exclude(owner_id__in=owners).exclude(owner__isnull=True).order_by(\"id\").values_list(\"id\", flat=True).first()
+print(other or \"\")" 2>/dev/null' | tail -n 1)"
+fi
+
+# AI tag names from the private medical sync environment (Sprint 024); never printed.
+ai_tags="$(awk -F= '$1 == "SYNC_AI_TAGS" { print substr($0, index($0, "=") + 1); exit }' \
+    "${PRIVATE_ROOT}/env/paperless-medical-sync.env" 2>/dev/null || true)"
+
 status=0
-printf '%s\n' "${token}" | docker exec -i "${CONTAINER}" python3 -c "${CHECK}" "${profile}" "$(<"${ALLOWLIST}")" "${database_total}" || status=$?
+printf '%s\n' "${token}" | docker exec -i "${CONTAINER}" python3 -c "${CHECK}" "${profile}" "$(<"${ALLOWLIST}")" \
+    "${database_total}" "${foreign_document}" "${ai_tags}" || status=$?
 unset token
 
 if [[ "${status}" -ne 0 ]]; then

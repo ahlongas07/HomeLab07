@@ -24,6 +24,7 @@ readonly -a PLATFORM_SERVICES=(
     paperless-medical-sync
     paperless-quote-sync
     paperless-ocr-score
+    paperless-ai-reader
     homebridge
     cloudflare-ddns
     landing-page
@@ -110,6 +111,7 @@ service_label() {
         paperless-medical-sync) echo "Paperless Medical Sync" ;;
         paperless-quote-sync) echo "Paperless Quote Sync" ;;
         paperless-ocr-score) echo "Paperless OCR Score" ;;
+        paperless-ai-reader) echo "Paperless AI Reader" ;;
         homebridge) echo "Homebridge" ;;
         cloudflare-ddns) echo "Cloudflare Dynamic DNS" ;;
         landing-page) echo "Landing Page" ;;

@@ -71,6 +71,20 @@ READER_PERMISSIONS = [
     "view_customfield",
 ]
 
+# The AI reader account (Sprint 024) views and changes the exam owner's
+# exams, adds and deletes its own notes and assigns the AI tags. It never
+# gets a group, staff or superuser rights.
+AI_READER_PERMISSIONS = [
+    "view_document",
+    "change_document",
+    "view_note",
+    "add_note",
+    "delete_note",
+    "view_tag",
+]
+# SYNC_AI_TAGS keys: the tags the owner and the AI reader use as controls.
+AI_TAG_KEYS = ("request", "proposed", "accept", "reject", "rejected", "read", "failed")
+
 # Paperless enums used by the workflow definition.
 MATCH_NONE = 0
 MATCH_ALGORITHMS = {"any": 1, "all": 2, "literal": 3, "regex": 4}
@@ -842,6 +856,35 @@ def reader_usernames(owner_username):
     return readers
 
 
+def ai_reader_config(owner_username, readers):
+    """Return (username, {key: tag name}) of the AI reader, or None (Sprint 024).
+
+    Both SYNC_AI_READER_USERNAME and SYNC_AI_TAGS are set, or neither. Every
+    value is validated before the first write.
+    """
+    username = os.environ.get("SYNC_AI_READER_USERNAME", "").strip()
+    tags = json_env("SYNC_AI_TAGS", {})
+    if not username:
+        if tags:
+            raise SystemExit("SYNC_AI_TAGS needs SYNC_AI_READER_USERNAME")
+        return None
+    reserved = {owner_username.casefold(), SYNC_USERNAME, *(r.casefold() for r in readers)}
+    if username.casefold() in reserved:
+        raise SystemExit("SYNC_AI_READER_USERNAME must not be the exam owner, sync-medico or a read-only user")
+    if (not isinstance(tags, dict) or set(tags) != set(AI_TAG_KEYS)
+            or not all(isinstance(v, str) and v.strip() for v in tags.values())):
+        raise SystemExit(f"SYNC_AI_TAGS must name one tag for each of {', '.join(AI_TAG_KEYS)}")
+    names = {k: nfc(v.strip()) for k, v in tags.items()}
+    if len({fold(n) for n in names.values()}) != len(names):
+        raise SystemExit("SYNC_AI_TAGS must use a different name for each tag")
+    return username, names
+
+
+def reader_tag_names(category_map, tag_rules, ai):
+    """Tags read-only users view: the managed tags and, with an AI reader, its read tag."""
+    return (*managed_tag_names(category_map, tag_rules), *((ai[1]["read"],) if ai else ()))
+
+
 def match_rules(variable):
     """Return {name: Paperless matching fields} from a private JSON variable.
 
@@ -904,6 +947,21 @@ def reader_scope(api, owner_id, tag_names):
     correspondents = [c["id"] for c in api.all_results("/api/correspondents/")
                       if c.get("owner") == owner_id]
     return {"tags": tags, "correspondents": correspondents}
+
+
+def grant_ai_reader(api, ai_id, owner_id, medical_tag):
+    """Add view and change on the exam owner's exams for the AI reader (Sprint 024)."""
+    documents = [d["id"] for d in api.all_results("/api/documents/", tags__id__all=medical_tag, fields="id,owner")
+                 if d.get("owner") == owner_id]
+    if documents:
+        api.post("/api/documents/bulk_edit/", {
+            "documents": documents,
+            "method": "set_permissions",
+            "parameters": {"set_permissions": {"view": {"users": [ai_id], "groups": []},
+                                               "change": {"users": [ai_id], "groups": []}},
+                           "merge": True},
+        })
+    log(f"granted the AI reader view and change on {len(documents)} exams")
 
 
 def grant_readers(api, reader_ids, owner_id, tag_names, medical_tag):
@@ -1009,10 +1067,11 @@ def admin_session():
 def command_reader_cleanup():
     """One-off Sprint 019 cleanup of view rights granted by earlier model-init runs."""
     tag_rules = match_rules("SYNC_TAG_RULES")
-    api, owner_id, _, reader_ids, category_map = admin_session()
+    api, owner_id, readers, reader_ids, category_map = admin_session()
     if not reader_ids:
         raise SystemExit("SYNC_READER_USERNAMES is empty; nothing to clean up")
-    total = revoke_readers_outside_scope(api, reader_ids, owner_id, managed_tag_names(category_map, tag_rules))
+    ai = ai_reader_config(os.environ.get("SYNC_OWNER_USERNAME", "").strip(), readers)
+    total = revoke_readers_outside_scope(api, reader_ids, owner_id, reader_tag_names(category_map, tag_rules, ai))
     log(f"Cleanup complete: {total} objects changed. Revoke the temporary administrator token now.")
     return EXIT_OK
 
@@ -1112,6 +1171,9 @@ def command_model_init():
     tag_rules = match_rules("SYNC_TAG_RULES")
     correspondent_rules = match_rules("SYNC_CORRESPONDENT_RULES")
     api, owner_id, readers, reader_ids, category_map = admin_session()
+    ai = ai_reader_config(os.environ.get("SYNC_OWNER_USERNAME", "").strip(), readers)
+    if ai and {fold(n) for n in ai[1].values()} & {fold(n) for n in managed_tag_names(category_map, tag_rules)}:
+        raise SystemExit("SYNC_AI_TAGS must not reuse a tag managed by the sync")
 
     sync_user = api.find_by_name("/api/users/", SYNC_USERNAME, field="username")
     if sync_user:
@@ -1146,6 +1208,25 @@ def command_model_init():
         })
         log(f"reconciled /api/users/ {name} read-only permissions")
 
+    ai_id = None
+    if ai:
+        ai_reach = {"is_staff": False, "is_superuser": False, "groups": [],
+                    "user_permissions": AI_READER_PERMISSIONS}
+        ai_user = api.find_by_name("/api/users/", ai[0], field="username")
+        if ai_user:
+            ai_id = ai_user["id"]
+            api.request("PATCH", f"/api/users/{ai_id}/", body=ai_reach)
+            log(f"reconciled /api/users/ {ai[0]} AI reader permissions")
+        else:
+            ai_id = api.post("/api/users/", {
+                "username": ai[0],
+                # Random and never stored: the account authenticates by token only.
+                "password": secrets.token_urlsafe(48),
+                "is_active": True,
+                **ai_reach,
+            })["id"]
+            log(f"created /api/users/ {ai[0]}; create its token in /admin/ → Auth tokens")
+
     # Types and tags are owned objects in Paperless: global view permission is
     # not enough. The exam owner owns them; sync-medico and the read-only users
     # get view access.
@@ -1172,6 +1253,19 @@ def command_model_init():
     for name in (FIELD_PATH, FIELD_HASH):
         ensure(api, "/api/custom_fields/", name, {"name": name, "data_type": "string"})
 
+    ai_tag_ids = {}
+    if ai:
+        # Owned by the exam owner. The AI reader views every AI tag; read-only
+        # users view only the read tag, so they know a text was read by AI.
+        for key in AI_TAG_KEYS:
+            name = ai[1][key]
+            view = [ai_id, *(reader_ids if key == "read" else [])]
+            ai_tag_ids[key] = ensure_shared(
+                api, "/api/tags/", name, {"name": name, "is_inbox_tag": False, **no_matching},
+                {"owner": owner_id, "set_permissions": {"view": {"users": view, "groups": []},
+                                                        "change": {"users": [], "groups": []}}})
+    changers = [ai_id] if ai_id else []
+
     existing_workflow = api.find_by_name("/api/workflows/", WORKFLOW_NAME)
     if existing_workflow:
         # Nested workflow updates are not reconciled automatically: verify the
@@ -1186,7 +1280,8 @@ def command_model_init():
         )
         action_ok = any(
             a.get("assign_owner") == owner_id
-            and set(viewers) <= set(a.get("assign_view_users") or [])
+            and set(viewers + changers) <= set(a.get("assign_view_users") or [])
+            and set(changers) <= set(a.get("assign_change_users") or [])
             for a in actions
         )
         if not (existing_workflow.get("enabled") and trigger_ok and action_ok):
@@ -1196,10 +1291,14 @@ def command_model_init():
             )
         log(f"verified /api/workflows/ {WORKFLOW_NAME}")
     else:
-        create_workflow(api, owner_id, viewers, type_id, medical_tag)
+        create_workflow(api, owner_id, viewers + changers, type_id, medical_tag, changers)
 
     if reader_ids:
         grant_readers(api, reader_ids, owner_id, managed_tag_names(category_map, tag_rules), medical_tag)
+    if ai_id:
+        grant_ai_reader(api, ai_id, owner_id, medical_tag)
+        # The AI reader and the score job are configured with these numbers.
+        log("AI tag ids: " + ", ".join(f"{key} {ai_tag_ids[key]}" for key in AI_TAG_KEYS))
     if warn_unowned(api):
         log("Data model ready with warnings: assign an owner to the objects listed above. "
             "Revoke the temporary administrator token now.")
@@ -1208,7 +1307,7 @@ def command_model_init():
     return EXIT_OK
 
 
-def create_workflow(api, owner_id, viewers, type_id, medical_tag):
+def create_workflow(api, owner_id, viewers, type_id, medical_tag, changers=()):
     no_matching = {"matching_algorithm": MATCH_NONE, "match": ""}
     ensure(api, "/api/workflows/", WORKFLOW_NAME, {
         "name": WORKFLOW_NAME,
@@ -1225,6 +1324,7 @@ def create_workflow(api, owner_id, viewers, type_id, medical_tag):
             "assign_document_type": type_id,
             "assign_owner": owner_id,
             "assign_view_users": viewers,
+            **({"assign_change_users": list(changers)} if changers else {}),
         }],
     })
 

@@ -76,6 +76,10 @@ CHANGES = ("improved", "same", "worse", "not_comparable")
 REASONS = ("density", "words", "noise_symbols", "noise_split", "noise_confusion", "structure", "text_layer",
            "image", "image_only")
 SIGNALS = ("density", "words", "noise", "structure", "text_layer")
+# AI reading state from the Sprint 024 tags; accepting is an owner action, not
+# a state. When a document carries several AI tags, the first in this order wins.
+AI_STATES = ("requested", "proposed", "rejected", "read", "failed")
+AI_STATE_ORDER = ("failed", "proposed", "rejected", "requested", "read")
 # Grafana groups monitoring apart from the source formats (OS-24).
 FORMATS = SOURCES + ("monitoring",)
 SCORE_BANDS = tuple(str(low) for low in range(0, 101, 5))
@@ -408,6 +412,7 @@ ALLOWED_LABELS = {
     "signal": set(SIGNALS),
     "format": set(FORMATS),
     "band": set(SCORE_BANDS),
+    "ai_state": set(AI_STATES),
 }
 METRIC_LINE = re.compile(r"^(?P<name>[a-zA-Z_:][a-zA-Z0-9_:]*)(?:\{(?P<labels>[^}]*)\})? -?[0-9]+(?:\.[0-9]+)?$")
 LABEL = re.compile(r'^(?P<key>[a-z_]+)="(?P<value>[^"\\]*)"$')
@@ -461,8 +466,19 @@ def signal_values(signals):
     return [(name, round_half_up(100 * values[name])) for name in SIGNALS if values[name] is not None]
 
 
-def render_metrics(documents, results, baselines, changes):
-    """documents: id -> (scope, kind, source). Counts for every scope, so zeros show."""
+def ai_state_for(tags, ai_tag_map):
+    """AI state from a document's tag numbers (Sprint 024, AR-10); "none" without AI tags."""
+    present = {ai_tag_map[t] for t in tags or [] if t in ai_tag_map}
+    return next((state for state in AI_STATE_ORDER if state in present), "none")
+
+
+def render_metrics(documents, results, baselines, changes, ai_states=None):
+    """documents: id -> (scope, kind, source). Counts for every scope, so zeros show.
+
+    ai_states: id -> AI state; documents with a state other than "none" are
+    published like documents to act on, with the ai_state label (AR-10).
+    """
+    ai_states = ai_states or {}
     lines = []
 
     def metric(name, help_text, samples):
@@ -508,7 +524,8 @@ def render_metrics(documents, results, baselines, changes):
     for document_id in sorted(documents):
         scope, kind, _source = documents[document_id]
         result, change = results[document_id], changes[document_id]
-        if result.colour not in ("yellow", "red") and change not in ("improved", "worse"):
+        ai_state = ai_states.get(document_id, "none")
+        if result.colour not in ("yellow", "red") and change not in ("improved", "worse") and ai_state == "none":
             continue
         base = (("document_id", str(document_id)), ("scope", scope), ("kind", kind))
         baseline = baselines.get(str(document_id))
@@ -522,9 +539,11 @@ def render_metrics(documents, results, baselines, changes):
         labels = base + (("colour", result.colour), ("change", change))
         if result.reason:
             labels += (("reason", result.reason),)
+        if ai_state != "none":
+            labels += (("ai_state", ai_state),)
         info.append((labels, 1))
     metric("document_score", "Score of a document to act on, current and baseline.", scores)
-    metric("document_info", "Colour, change and reason of a document to act on.", info)
+    metric("document_info", "Colour, change, reason and AI state of a document to act on.", info)
     metric("document_signal", "Signals of a document to act on, 0 to 100, where 100 is best.",
            signal_samples)
 
@@ -752,9 +771,11 @@ class Row:
     source: str
     result: Result
     change: str = "not_comparable"
+    ai_state: str = "none"
 
 
-def score_all(api, scope_map, kind_map, kind_tag_map, lexicons, workdir, max_original, image_only=frozenset()):
+def score_all(api, scope_map, kind_map, kind_tag_map, lexicons, workdir, max_original, image_only=frozenset(),
+              ai_tag_map=None):
     """Read every visible document and score it. Returns rows by document ID."""
     documents = list(api.all_results("/api/documents/", fields=DOCUMENT_FIELDS, ordering="id"))
     vocabulary = set()
@@ -791,7 +812,8 @@ def score_all(api, scope_map, kind_map, kind_tag_map, lexicons, workdir, max_ori
             result = score_document(content, document.get("page_count"), kind, source, known,
                                     lexicons.get(scope), layer if source == "born_digital" else None,
                                     document_id in image_only)
-        rows[document_id] = Row(document_id, document.get("title") or "", scope, kind, source, result)
+        rows[document_id] = Row(document_id, document.get("title") or "", scope, kind, source, result,
+                                ai_state=ai_state_for(document.get("tags"), ai_tag_map or {}))
         document["content"] = None
         layer = None
     return rows
@@ -904,6 +926,7 @@ def score_documents():
     scope_map = json_map("OCR_SCORE_SCOPE_MAP", ("medical", "quotations", "other"))
     kind_map = json_map("OCR_SCORE_KIND_MAP", KINDS)
     kind_tag_map = json_map("OCR_SCORE_KIND_TAG_MAP", KINDS, required=False)
+    ai_tag_map = json_map("OCR_SCORE_AI_TAG_MAP", AI_STATES, required=False)
     lexicons = load_lexicons()
     verified = load_verified_sample()
     image_only = load_image_only()
@@ -915,7 +938,8 @@ def score_documents():
     api = Paperless(paperless_url(), token)
     workdir = os.environ.get("OCR_SCORE_TMP", "/tmp")
     max_original = int(os.environ.get("OCR_SCORE_MAX_ORIGINAL_BYTES", str(100 << 20)))
-    rows = score_all(api, scope_map, kind_map, kind_tag_map, lexicons, workdir, max_original, image_only)
+    rows = score_all(api, scope_map, kind_map, kind_tag_map, lexicons, workdir, max_original, image_only,
+                     ai_tag_map)
 
     # Change is measured against the baseline as it was before this run.
     for row in rows.values():
@@ -928,7 +952,8 @@ def score_documents():
 
     metrics = render_metrics({r.document_id: (r.scope, r.kind, r.source) for r in rows.values()},
                              {r.document_id: r.result for r in rows.values()}, baselines,
-                             {r.document_id: r.change for r in rows.values()})
+                             {r.document_id: r.change for r in rows.values()},
+                             {r.document_id: r.ai_state for r in rows.values()})
     # Everything is computed before the first write: a failure leaves the last
     # report, the baselines and the metrics untouched (OS-16).
     write_json_atomic(baselines_path(report_root()), baselines)
@@ -1225,6 +1250,7 @@ def command_check():
     json_map("OCR_SCORE_SCOPE_MAP", ("medical", "quotations", "other"))
     json_map("OCR_SCORE_KIND_MAP", KINDS)
     json_map("OCR_SCORE_KIND_TAG_MAP", KINDS, required=False)
+    json_map("OCR_SCORE_AI_TAG_MAP", AI_STATES, required=False)
     load_lexicons()
     load_verified_sample()
     load_image_only()

@@ -2,7 +2,7 @@ services:
   paperless-ocr-score:
     build:
       context: .
-    image: homelab07/paperless-ocr-score:sprint-023
+    image: homelab07/paperless-ocr-score:sprint-024
     container_name: homelab07-paperless-ocr-score
     # Checks Paperless for changes every hour and scores at least once a day.
     restart: unless-stopped

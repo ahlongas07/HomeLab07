@@ -1,7 +1,7 @@
 # SPRINT-024 — Reviewed AI Reading for the Medical Archive
 
-**Status:** Approved 2026-12-16 after two Paperless team reviews; not
-started
+**Status:** In progress — implemented in the repository 2026-12-17; target
+host deployment and validation pending
 
 **Classification:** Platform Capability
 
@@ -313,8 +313,8 @@ searching in Paperless.
   `<ai-egress-network>`, a dedicated non-internal network used only by this
   service, to reach the provider's API, limited by the firewall policy of
   AR-15. No published port, no reverse proxy route.
-- The original file is downloaded to `tmpfs`, sent, and deleted. Document
-  text is held in memory only, except the proposal note in Paperless until
+- The original file is downloaded into memory, sent, and discarded; it never
+  reaches a disk. Document text is held in memory only, except the proposal note in Paperless until
   the decision, and the AR-07 evidence.
 - Logs hold document numbers, states, token counts and errors, never text,
   titles or the API key.

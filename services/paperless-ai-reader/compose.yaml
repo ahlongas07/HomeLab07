@@ -1,0 +1,56 @@
+services:
+  paperless-ai-reader:
+    build:
+      context: .
+    image: homelab07/paperless-ai-reader:sprint-024
+    container_name: homelab07-paperless-ai-reader
+    # Checks the AI tags every few minutes; reads only on the owner's request.
+    restart: unless-stopped
+    # Secrets are loaded as runtime variables or files only; never interpolate them here.
+    env_file:
+      - ${HOMELAB07_PRIVATE_ROOT:?HOMELAB07_PRIVATE_ROOT is required}/env/paperless-ai-reader.env
+    user: "${AI_READER_UID:?AI_READER_UID is required}:${AI_READER_GID:?AI_READER_GID is required}"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${AI_READER_MEMORY_LIMIT:-256m}
+    cpus: 1
+    pids_limit: 32
+    tmpfs:
+      # Health heartbeat only: original files are held in memory and discarded.
+      - /tmp:size=8m,mode=1777,noexec,nosuid
+    volumes:
+      # The provider API key: a private file, mode 600, read-only here.
+      - ${HOMELAB07_PRIVATE_ROOT:?HOMELAB07_PRIVATE_ROOT is required}/secrets/paperless-ai-reader/api-key:/secrets/api-key:ro
+      # Pending proposals, state changes, usage and the AR-07 evidence: private.
+      - ${AI_READER_STATE_ROOT:?AI_READER_STATE_ROOT is required}:/state
+      - ${AI_READER_METRICS_ROOT:?AI_READER_METRICS_ROOT is required}:/metrics
+    networks:
+      # Paperless, without a route outside the NAS.
+      - homelab07-internal
+      # The provider's API only: the host firewall policy hl07-ai-egress
+      # allows TCP 443 to the provider's published ranges and rejects the rest.
+      - homelab07-ai-egress
+    healthcheck:
+      test: ["CMD-SHELL", "[ -f /tmp/heartbeat ] && [ $$(( $$(date +%s) - $$(cat /tmp/heartbeat) )) -lt 900 ]"]
+      interval: 5m
+      timeout: 10s
+      retries: 3
+      start_period: 1m
+
+networks:
+  homelab07-internal:
+    name: homelab07-internal
+    external: true
+  homelab07-ai-egress:
+    name: homelab07-ai-egress
+    driver: bridge
+    driver_opts:
+      # A fixed bridge name and subnet, so the firewall policy never depends
+      # on generated values.
+      com.docker.network.bridge.name: br-hl07-ai
+    ipam:
+      config:
+        - subnet: 172.31.240.0/28

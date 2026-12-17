@@ -110,6 +110,23 @@ it after Paperless:
 
 The first run must report `0 new baselines`.
 
+## Paperless AI reader
+
+Its state, pending proposals and evidence (the content before each accepted AI
+text) are restored with the private root, and so is its API key file. Recreate
+the `<ai-reader-account>` token and set it in the private environment. Before
+it starts, the owner applies the `hl07-ai-egress` firewall policy
+([Host Hardening](../security/HOST_HARDENING.md#ai-reader-egress-hh-r6)). Then
+start it after Paperless:
+
+```bash
+./operation/compose.sh paperless-ai-reader up -d --build
+./operation/ai-provider-ranges-check.sh
+```
+
+The first check must report no new reading: requests are read only when the
+AI request tag is on a document.
+
 ## Jellyfin
 
 Restore configuration with the approved UID/GID and attach existing source

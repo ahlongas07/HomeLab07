@@ -82,6 +82,28 @@ that risk on 2026-12-11, limited by these contracts:
 - Its token lives only in the private environment of the scoring container,
   which has no port and no route outside the NAS. It is never reused.
 
+## Notes travel with the document
+
+Checked in the Paperless-ngx 3.6.1 code (Sprint 024): the `view_note` right
+guards only the notes endpoint (`/api/documents/<id>/notes/`). A document
+returned by the documents API carries its notes, and search results carry note
+fragments, to every account that can view the document; search indexes notes.
+Creating a note needs `add_note` and `change_document`, deleting one
+`delete_note` and `change_document`. The AI reader therefore deletes its
+proposal note after the owner's decision, and the owner accepted that the
+medical agent can read a proposal until then
+([Medical Agent Access](MEDICAL_AGENT_ACCESS.md)).
+
+## An account that changes medical content
+
+`<ai-reader-account>` (Sprint 024) views and changes the exam owner's exams,
+adds and deletes notes and views only the AI tags; no group, staff or
+superuser rights, reconciled by `model-init`. It changes a document's content
+only after the owner accepts its unchanged proposal note, and changes tags
+only by add and remove, so tags it cannot see are never removed. The
+`ai-reader` profile of `paperless-access-check.sh` proves its reach. See
+[Paperless AI Reader](../../services/paperless-ai-reader/README.md).
+
 ## Related
 
 - [JuanchoAI Access](JUANCHOAI_ACCESS.md)
@@ -89,3 +111,4 @@ that risk on 2026-12-11, limited by these contracts:
 - [Sprint 019](../../sprints/SPRINT-019.md)
 - [Sprint 022](../../sprints/SPRINT-022.md)
 - [Sprint 023](../../sprints/SPRINT-023.md)
+- [Sprint 024](../../sprints/SPRINT-024.md)

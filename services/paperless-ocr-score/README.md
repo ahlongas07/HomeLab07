@@ -113,6 +113,7 @@ mkdir -m 700 ../HomeLab07.private/evidence/paperless-ocr-score
 | `OCR_SCORE_SCOPE_MAP` | `<scope-map>`: owner ID → `medical`, `quotations` or `other` |
 | `OCR_SCORE_KIND_MAP` | `<kind-map>`: document type ID → `lab`, `imaging`, `monitoring`, `summary` or `other` |
 | `OCR_SCORE_KIND_TAG_MAP` | Optional: category tag ID → kind; wins over the document type |
+| `OCR_SCORE_AI_TAG_MAP` | Optional (Sprint 024): AI tag ID → `requested`, `proposed`, `rejected`, `read` or `failed`; the AI state of a document reaches the metrics only as the `ai_state` label, and a document with a state is published even when green |
 | `OCR_SCORE_POLL_SECONDS` | Time between checks for changes, default `3600` |
 | `OCR_SCORE_SETTLE_SECONDS` | Time without changes before a run, default `120` |
 | `OCR_SCORE_MAX_AGE_SECONDS` | Longest time between runs, default `86400`; keep it under the 26 hours of the dashboard and the alert |

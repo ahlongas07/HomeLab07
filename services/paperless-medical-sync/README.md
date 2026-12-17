@@ -85,6 +85,8 @@ chmod 600 ../HomeLab07.private/env/paperless-medical-sync.env
 | `SYNC_RETRY_SECONDS` | Retry delay when Paperless is unreachable |
 | `SYNC_OWNER_USERNAME` | Paperless user that owns every exam |
 | `SYNC_READER_USERNAMES` | JSON list of existing Paperless users with read-only access to exams (`model-init` only; default `[]`) |
+| `SYNC_AI_READER_USERNAME` | Paperless user of the AI reader (Sprint 024; `model-init` creates it if missing; default none) |
+| `SYNC_AI_TAGS` | JSON: AI control key → tag name, for `request`, `proposed`, `accept`, `reject`, `rejected`, `read` and `failed` (`model-init` only; required with `SYNC_AI_READER_USERNAME`) |
 | `SYNC_CATEGORY_MAP` | JSON: folder name → category tag |
 | `SYNC_TAG_RULES` | JSON: tag → match rule on exam content (`model-init` and `retag` only; default none) |
 | `SYNC_CORRESPONDENT_RULES` | JSON: laboratory → match rule on exam content (`model-init` and `retag` only; default none) |
@@ -206,6 +208,27 @@ Follow this order. Steps 1–3 run once.
    An existing workflow that lacks a read-only user counts as drift: delete
    it in Paperless and run `model-init` again. With an empty list the command
    behaves as before.
+
+   <a id="ai-reader"></a>
+   With `SYNC_AI_READER_USERNAME` and `SYNC_AI_TAGS` set (Sprint 024), every
+   `model-init` run also:
+
+   - creates the AI reader account if it is missing (random password, token
+     only) and resets it to `is_staff=false`, `is_superuser=false`, no groups
+     and exactly `view_document`, `change_document`, `view_note`, `add_note`,
+     `delete_note` and `view_tag`;
+   - creates or reconciles the seven AI tags, owned by the exam owner, viewed
+     by the AI reader; read-only users view only the `read` tag, so the
+     medical agent knows a text was read by AI and checked by the owner. The
+     names must differ from each other and from the tags the sync manages;
+   - adds view and change for the AI reader on the exam owner's documents
+     tagged `medico` (`merge`), and requires it in the workflow as viewer and
+     as `assign_change_users`; a workflow without it is drift;
+   - prints `AI tag ids: request <id>, proposed <id>, ...` for the AI reader
+     and the score job configuration.
+
+   The AI reader never views the contract tags, correspondents or document
+   types. See [Paperless AI Reader](../paperless-ai-reader/README.md).
 
    At the end, `model-init` lists by id the documents, tags, correspondents
    and document types without owner and finishes with `Data model ready with

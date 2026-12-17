@@ -146,6 +146,13 @@ else
     warn "Versioned Cloudflare ranges differ from the published ranges or could not be fetched; run operation/cloudflare-ranges-check.sh"
 fi
 
+# Sprint 024, AR-15: the AI reader reaches only the provider's API.
+if "${PROJECT_ROOT}/operation/ai-provider-ranges-check.sh" >/dev/null 2>&1; then
+    pass "AI reader egress limited to the provider's versioned ranges"
+else
+    fail "AI reader egress check failed; run operation/ai-provider-ranges-check.sh"
+fi
+
 observability_compose="${PROJECT_ROOT}/services/observability/compose.yaml"
 if grep -Fq '"${GRAFANA_LAN_BIND_ADDRESS:?GRAFANA_LAN_BIND_ADDRESS is required}:${GRAFANA_LAN_PORT:-3000}:3000"' "${observability_compose}"; then
     pass "Grafana requires an explicit host bind address"

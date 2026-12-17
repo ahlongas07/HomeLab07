@@ -454,6 +454,28 @@ class Metrics(unittest.TestCase):
         self.assertIn('homelab07_paperless_ocr_score_documents{scope="unowned",series="current",'
                       'colour="unscored"} 1', text)
 
+    def test_ai_state_publishes_a_green_document_and_labels_it(self):
+        """Sprint 024, AR-10: a document read by AI stays visible even when green."""
+        documents = {2: ("medical", "lab", "born_digital"), 6: ("medical", "lab", "scan")}
+        results = {2: oc.Result(score=95, colour="green"), 6: oc.Result(score=70, colour="yellow", reason="words")}
+        text = oc.render_metrics(documents, results, {}, {2: "same", 6: "same"}, {2: "read", 6: "none"})
+        oc.validate_metrics(text)
+        self.assertIn('document_info{document_id="2",scope="medical",kind="lab",colour="green",change="same",'
+                      'ai_state="read"} 1', text)
+        self.assertIn('document_info{document_id="6",scope="medical",kind="lab",colour="yellow",change="same",'
+                      'reason="words"} 1', text)
+
+    def test_ai_state_from_tags(self):
+        ai_map = {101: "requested", 102: "proposed", 105: "rejected", 106: "read", 107: "failed"}
+        self.assertEqual(oc.ai_state_for([7, 106], ai_map), "read")
+        self.assertEqual(oc.ai_state_for([106, 101], ai_map), "requested")
+        self.assertEqual(oc.ai_state_for([105, 101], ai_map), "rejected")
+        self.assertEqual(oc.ai_state_for([107, 102], ai_map), "failed")
+        self.assertEqual(oc.ai_state_for([7], ai_map), "none")
+        self.assertEqual(oc.ai_state_for(None, {}), "none")
+        with self.assertRaises(oc.LabelError):
+            oc.validate_metrics('homelab07_paperless_ocr_score_document_info{document_id="1",ai_state="accepted"} 1')
+
     def test_signals_of_a_document_to_act_on(self):
         text = self.render()
         prefix = 'homelab07_paperless_ocr_score_document_signal{document_id="1",scope="medical",kind="lab",'

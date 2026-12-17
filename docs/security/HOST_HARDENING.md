@@ -485,6 +485,119 @@ before this step, without an outage; the security audit reports it.
 - The Homebridge `ports` range can stay; removing it returns the external
   accessories to random ports.
 
+## AI Reader Egress (HH-R6)
+
+Related Sprint: [Sprint 024 — Reviewed AI Reading for the Medical Archive](../../sprints/SPRINT-024.md), AR-15.
+
+### Expected State
+
+- The Paperless AI reader joins `homelab07-internal`, which has no route
+  outside the NAS, and `homelab07-ai-egress`, a Docker network used only by
+  it, with the fixed bridge `br-hl07-ai` and subnet `172.31.240.0/28`
+  (`services/paperless-ai-reader/compose.yaml`).
+- The policy `hl07-ai-egress` (ingress zone `docker`, egress zone `ANY`,
+  priority `-100`, target `CONTINUE`) allows from that subnet only TCP 443 to
+  the IPv4 ranges of `services/paperless-ai-reader/provider-ranges.env`, and
+  rejects every other destination from it. Its allow rules carry a negative
+  rule priority and its reject rule a positive one, because `firewalld`
+  otherwise evaluates reject rules before allow rules. Other subnets are not
+  matched and continue to the shipped `docker` zone.
+- `hl07-docker-host` still rejects connections from the subnet to the host.
+- Name resolution goes through Docker's embedded DNS, which the Docker daemon
+  forwards from the host: the policy does not restrict it. The owner accepted
+  that outbound path as low risk (Sprint 024).
+
+Policy file:
+
+```xml
+<!-- /etc/firewalld/policies/hl07-ai-egress.xml -->
+<?xml version="1.0" encoding="utf-8"?>
+<policy target="CONTINUE" priority="-100">
+  <short>HomeLab07 AI reader egress</short>
+  <description>The AI reader subnet reaches only the provider API on 443. Source of truth: docs/security/HOST_HARDENING.md</description>
+  <ingress-zone name="docker"/>
+  <egress-zone name="ANY"/>
+  <rule family="ipv4" priority="-10">
+    <source address="172.31.240.0/28"/>
+    <destination address="160.79.104.0/23"/>
+    <port protocol="tcp" port="443"/>
+    <accept/>
+  </rule>
+  <rule family="ipv4" priority="-10">
+    <source address="172.31.240.0/28"/>
+    <destination address="153.61.224.0/22"/>
+    <port protocol="tcp" port="443"/>
+    <accept/>
+  </rule>
+  <rule family="ipv4" priority="10">
+    <source address="172.31.240.0/28"/>
+    <reject/>
+  </rule>
+</policy>
+```
+
+### Apply
+
+As `root`, before the AI reader starts for the first time. The policy matches
+only its subnet, so no running container is affected:
+
+```sh
+install -m 644 -o root -g root /dev/stdin /etc/firewalld/policies/hl07-ai-egress.xml <<'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<policy target="CONTINUE" priority="-100">
+  <short>HomeLab07 AI reader egress</short>
+  <description>The AI reader subnet reaches only the provider API on 443. Source of truth: docs/security/HOST_HARDENING.md</description>
+  <ingress-zone name="docker"/>
+  <egress-zone name="ANY"/>
+  <rule family="ipv4" priority="-10">
+    <source address="172.31.240.0/28"/>
+    <destination address="160.79.104.0/23"/>
+    <port protocol="tcp" port="443"/>
+    <accept/>
+  </rule>
+  <rule family="ipv4" priority="-10">
+    <source address="172.31.240.0/28"/>
+    <destination address="153.61.224.0/22"/>
+    <port protocol="tcp" port="443"/>
+    <accept/>
+  </rule>
+  <rule family="ipv4" priority="10">
+    <source address="172.31.240.0/28"/>
+    <reject/>
+  </rule>
+</policy>
+EOF
+firewall-cmd --check-config
+firewall-cmd --reload
+firewall-cmd --info-policy=hl07-ai-egress
+```
+
+Expected: `--check-config` reports no error, and the policy shows ingress
+`docker`, egress `ANY`, priority `-100`, target `CONTINUE` and the three
+rules above.
+
+### Verification
+
+As the operator, after the AI reader network exists:
+
+```sh
+./operation/ai-provider-ranges-check.sh
+```
+
+Expected: the API host resolves inside the versioned ranges, and from
+`homelab07-ai-egress` the API answers on 443 while another Internet address
+is blocked. The security audit runs the same check.
+
+### Rollback
+
+```sh
+rm /etc/firewalld/policies/hl07-ai-egress.xml
+firewall-cmd --reload
+```
+
+Stop the AI reader first: without the policy, its network reaches every
+Internet address.
+
 ## Host Services and Docker Daemon (HH-R3)
 
 ### Expected State

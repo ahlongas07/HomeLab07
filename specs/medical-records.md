@@ -3,7 +3,8 @@
 **Status:** Implemented and validated on the target host; Sprint 015 closed
 on 2026-11-12; Sprint 019 user isolation validated on 2026-11-05; Sprint 022
 archive quality closed on 2026-12-11; Sprint 023 OCR reading score validated
-on 2026-12-16
+on 2026-12-16; Sprint 024 reviewed AI reading implemented, target host
+validation in progress
 
 ## Required behavior
 
@@ -46,6 +47,17 @@ on 2026-12-16
   scored within the hour. The first score of each document is kept as its
   local OCR baseline, so a later change of text, by AI or otherwise, is
   measured against it.
+- Read a poorly read medical document with the accepted AI provider only when
+  the owner adds the AI request tag, with thinking off, and propose its text
+  as a Paperless note; replace the content only after the owner accepts that
+  unchanged note, with an origin line, keeping the previous content in
+  private evidence for restore (Sprint 024). At most a configured number of
+  readings per day and of proposals waiting for review. The owner checks
+  every number against the PDF: on an unreadable scan, the models tested
+  wrote wrong numbers without warning, and the score shows how a text reads,
+  not whether it is correct. The score job publishes each document's AI
+  state, and the medical agent sees the tag of an AI text checked by the
+  owner.
 
 ## Boundaries
 
@@ -68,9 +80,17 @@ every document, including other owners' documents, an owner-accepted risk:
 it holds only `view_document`, is not staff, has no route outside the NAS,
 and its token is readable only by the scoring job. Document text never
 reaches its report, baselines, metrics or logs; Grafana shows only document
-numbers (Sprint 023). Re-upload or
-versioning of changed exams, health-application exports and any write access
-for agents are not accepted behavior.
+numbers (Sprint 023). The AI reader account views and changes only the exam
+owner's exams, adds and deletes its own notes and views only the AI tags; it
+reaches only the provider's API through the host firewall policy
+`hl07-ai-egress`, has no port or route, and keeps document text only in its
+proposal note until the owner's decision and in private evidence. Medical
+content reaches only the accepted provider. While a proposal waits, the
+medical agent can read it, because Paperless returns notes with the document
+and in search: an owner-accepted risk (Sprint 024). Re-upload or versioning
+of changed exams, health-application exports, any write by an agent and any
+AI change of content without the owner's acceptance are not accepted
+behavior.
 
 ## Operational references
 
@@ -87,3 +107,7 @@ for agents are not accepted behavior.
 - [Sprint 022 archive quality and closure evidence](../sprints/SPRINT-022.md)
 - [Paperless OCR Score service procedure](../services/paperless-ocr-score/README.md)
 - [Sprint 023 OCR reading score and calibration](../sprints/SPRINT-023.md)
+- [Paperless AI Reader service procedure](../services/paperless-ai-reader/README.md)
+  and [AI reader egress](../docs/security/HOST_HARDENING.md#ai-reader-egress-hh-r6)
+- [Sprint 024 reviewed AI reading](../sprints/SPRINT-024.md) and
+  [SPIKE-004 findings](../sprints/SPIKE-004.md#findings)
