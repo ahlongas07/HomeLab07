@@ -22,8 +22,14 @@ services:
       # Health heartbeat only: original files are held in memory and discarded.
       - /tmp:size=8m,mode=1777,noexec,nosuid
     volumes:
-      # The provider API key: a private file, mode 600, read-only here.
-      - ${HOMELAB07_PRIVATE_ROOT:?HOMELAB07_PRIVATE_ROOT is required}/secrets/paperless-ai-reader/api-key:/secrets/api-key:ro
+      # The provider API key: a private file, mode 600, read-only here. A
+      # missing file is an error: Docker must never create a folder in its place.
+      - type: bind
+        source: ${HOMELAB07_PRIVATE_ROOT:?HOMELAB07_PRIVATE_ROOT is required}/secrets/paperless-ai-reader/api-key
+        target: /secrets/api-key
+        read_only: true
+        bind:
+          create_host_path: false
       # Pending proposals, state changes, usage and the AR-07 evidence: private.
       - ${AI_READER_STATE_ROOT:?AI_READER_STATE_ROOT is required}:/state
       - ${AI_READER_METRICS_ROOT:?AI_READER_METRICS_ROOT is required}:/metrics
