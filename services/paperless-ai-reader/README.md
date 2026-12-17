@@ -183,7 +183,9 @@ after deletion; restore returns the previous content.
 
 `evidence/paperless-ai-reader/` and the API key file live under the private
 root, which the platform backup copies. The backup stops the reader before
-Paperless and starts it afterwards, so the state is captured at rest.
+Paperless and starts it afterwards, so the state is captured at rest. The
+reader is an optional service: when its container does not exist, the backup
+preflight warns instead of failing and the backup records no image for it.
 
 ## Restore
 

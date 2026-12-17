@@ -239,12 +239,18 @@ docker inspect -f '{{.Name}}|{{.Config.Image}}|{{.Image}}' \
     homelab07-paperless-medical-sync \
     homelab07-paperless-quote-sync \
     homelab07-paperless-ocr-score \
-    homelab07-paperless-ai-reader \
     homelab07-jellyfin \
     homelab07-homebridge \
     homelab07-cloudflare-ddns \
     homelab07-landing-page \
     > "${run_dir}/images.txt"
+# Optional services: recorded only when their container exists. The AI reader
+# keeps its state under the private root, which is captured either way.
+for optional_container in homelab07-paperless-ai-reader; do
+    if docker inspect "${optional_container}" >/dev/null 2>&1; then
+        docker inspect -f '{{.Name}}|{{.Config.Image}}|{{.Image}}' "${optional_container}" >> "${run_dir}/images.txt"
+    fi
+done
 
 {
     echo "${RESTIC_PASSWORD_FILE}"

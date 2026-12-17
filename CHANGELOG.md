@@ -73,7 +73,8 @@
   provider's published ranges on 443, checked by
   `operation/ai-provider-ranges-check.sh` and the security audit; the
   `ai-reader` access-check profile proves its reach. The backup stops it
-  around Paperless.
+  around Paperless and treats it as optional: without its container, the
+  preflight warns instead of failing.
 
 - Score how well Paperless-ngx reads every document (Sprint 023): the
   `paperless-ocr-score` container checks Paperless for changes every hour,
