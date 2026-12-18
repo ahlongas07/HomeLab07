@@ -529,6 +529,27 @@ to 2 high: the critical Debian `apache2` findings and the `libc6` findings
 are fixed. `mods-available/mpm_prefork.conf` and the PHP `conf.d` file set
 are identical, so the versioned worker limit and session file still apply.
 
+The shared MariaDB was updated in the same window to the 2026-12-16 rebuild
+of `11.4.14` (`sha256:a106fece…`), a fixed `libc6` only.
+
+Target result (2026-12-18, deployed at 03:08 UTC). Detailed evidence remains
+in the private evidence location.
+
+- [x] Recovery point: a full logical MariaDB dump taken immediately before.
+- [x] MariaDB healthy after 25 s on the new digest, 11.4.14, every database
+      present, no error in its log; Keycloak, Paperless and its jobs stayed
+      healthy.
+- [x] Application and cron run the new digest without restarts; the
+      entrypoint ran no upgrade. The usual `redis.config.php` and
+      `s3.config.php` template warnings appear.
+- [x] `occ status` reports 33.0.12.2, no maintenance mode and no pending
+      database upgrade; `occ integrity:check-core` clean; `user_oidc` 8.13.0
+      enabled; PHP 8.4.29 and `MaxRequestWorkers 10` apply.
+- [x] `status.php` reports 33.0.12; WebDAV returns `401` without a session;
+      the OIDC login redirects to Keycloak (`303`).
+- [x] Cron ran after the deployment (03:10 UTC).
+- [x] Security audit without failures (42 pass); platform status passes.
+
 ## External Libraries Migration (SFTP to Local)
 
 Approved by the project owner on 2026-12-02 as a Platform Enhancement ahead
