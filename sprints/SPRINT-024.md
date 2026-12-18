@@ -489,9 +489,10 @@ Findings:
   check is kept, and pending proposals are also counted from the reader's
   own state.
 - AR-09 search: with a proposal waiting, a `notes:` search returned it to the
-  medical agent; after the rejection deleted the note, the same search no
-  longer found the document (measured on a new proposal for 237, rejected
-  as a test; the accepted content was unchanged).
+  medical agent; after the note was deleted, the same search no longer found
+  the document (measured on a new proposal for 237; the note was deleted as
+  a withdrawn proposal, because its tag was removed by hand, and the
+  accepted content was unchanged).
 - Tags set on the wrong document three times during the pilot: a request on
   a rejected document, held by the daily limit, and two rejections on
   accepted documents. A rejection without a pending proposal never changes
