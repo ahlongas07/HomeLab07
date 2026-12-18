@@ -509,6 +509,26 @@ in the private evidence location.
 - [x] Security audit without required-control failures; platform status
       passes.
 
+## Image Rebuild 33.0.12 (2026-12-17)
+
+Approved by the project owner on 2026-12-17 as a digest-only update of the
+same tag, after the image review of that day. Nextcloud stays at 33.0.12, so
+the entrypoint runs no `occ upgrade` and no data changes.
+
+| | Current | Target |
+|---|---|---|
+| Tag | `nextcloud:33.0.12-apache` | `nextcloud:33.0.12-apache` |
+| Index digest | `sha256:f4a0fdd931e4200a8c02b24e6840d7d3c90ea74e7072e9c9ee920b76be368484` | `sha256:f5d396a9a6ecf6b47981db902fe2a1ddcbb0c08cd09d0ff3dc7f33e1c397c994` |
+| amd64 manifest | `sha256:37763d9a4cda11e06ba9d85c26061299cab3fbae6c33448b536d53684f2072dc` | `sha256:457fcad5151abda5aa4b28d66eb87d4dc49edad14a0e382b6a001ad5b28d4ca9` |
+| Image built | 2026-12-11 | 2026-12-17 |
+| PHP, Apache, Debian | 8.4.28, 2.4.71, 13.8 | 8.4.29, 2.4.72, 13.8 |
+| `libc6` | 2.41-12+deb13u5 | 2.41-12+deb13u6 |
+
+With the pinned scanner, fixable findings move from 7 critical and 214 high
+to 2 high: the critical Debian `apache2` findings and the `libc6` findings
+are fixed. `mods-available/mpm_prefork.conf` and the PHP `conf.d` file set
+are identical, so the versioned worker limit and session file still apply.
+
 ## External Libraries Migration (SFTP to Local)
 
 Approved by the project owner on 2026-12-02 as a Platform Enhancement ahead

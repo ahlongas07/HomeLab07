@@ -270,6 +270,14 @@
 
 ### Changed
 
+- Update the Nextcloud image to the 2026-12-17 rebuild of the same
+  `33.0.12-apache` tag (`sha256:f5d396a9…`, amd64 `sha256:457fcad5…`): PHP
+  8.4.29, Apache 2.4.72 and a fixed `libc6`; fixable findings move from 7
+  critical and 214 high to 2 high. Nextcloud, its configuration and the
+  versioned worker limit are unchanged.
+- Update the shared MariaDB image to the 2026-12-16 rebuild of the same
+  `11.4.14` tag (`sha256:a106fece…`, amd64 `sha256:2d865606…`): a fixed
+  `libc6`, two high findings fewer. MariaDB is unchanged.
 - Close Sprint 024 after its pilot on five medical documents: three accepted
   with every number exact, two rejected, one as the control, for invented
   text. The reader keeps a state set in a check although Paperless applies

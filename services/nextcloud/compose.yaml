@@ -1,6 +1,6 @@
 services:
   nextcloud:
-    image: nextcloud:33.0.12-apache@sha256:f4a0fdd931e4200a8c02b24e6840d7d3c90ea74e7072e9c9ee920b76be368484
+    image: nextcloud:33.0.12-apache@sha256:f5d396a9a6ecf6b47981db902fe2a1ddcbb0c08cd09d0ff3dc7f33e1c397c994
     container_name: homelab07-nextcloud
     restart: unless-stopped
     # Starts directly as www-data; the namespaced sysctl lets Apache bind
@@ -51,7 +51,7 @@ services:
       start_period: 180s
 
   nextcloud-cron:
-    image: nextcloud:33.0.12-apache@sha256:f4a0fdd931e4200a8c02b24e6840d7d3c90ea74e7072e9c9ee920b76be368484
+    image: nextcloud:33.0.12-apache@sha256:f5d396a9a6ecf6b47981db902fe2a1ddcbb0c08cd09d0ff3dc7f33e1c397c994
     container_name: homelab07-nextcloud-cron
     restart: unless-stopped
     # busybox crond runs as root and switches to www-data for each job; it
