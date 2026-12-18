@@ -3,8 +3,7 @@
 **Status:** Implemented and validated on the target host; Sprint 015 closed
 on 2026-11-12; Sprint 019 user isolation validated on 2026-11-05; Sprint 022
 archive quality closed on 2026-12-11; Sprint 023 OCR reading score validated
-on 2026-12-16; Sprint 024 reviewed AI reading validated on the target host
-on 2026-12-17, pilot pending
+on 2026-12-16; Sprint 024 reviewed AI reading closed on 2026-12-17 after its pilot
 
 ## Required behavior
 

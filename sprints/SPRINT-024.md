@@ -1,7 +1,6 @@
 # SPRINT-024 — Reviewed AI Reading for the Medical Archive
 
-**Status:** In progress — deployed and validated on the target host
-2026-12-17; AR-14 pilot pending
+**Status:** Completed 2026-12-17
 
 **Classification:** Platform Capability
 
@@ -373,10 +372,14 @@ score job. The original files were never changed.
 
 ## Closure record
 
-Record outcome, sanitized validation summary, deviations and residual work here.
-Detailed private evidence remains in its approved private location.
-Update the affected living specification under `/specs` before marking this
-Sprint complete.
+Outcome: completed on 2026-12-17. The reviewed AI reading runs on the target
+host: the owner asks with a tag, the reader proposes a note, and content
+changes only after the owner accepts it. The pilot accepted three documents
+with every number exact and rejected two, one as the control, for invented
+text. AR-01 to AR-15 are met, with the deviations below.
+`specs/medical-records.md` and `specs/observability.md`
+describe the accepted behavior; private evidence (proposals, previous
+contents, transcriptions) stays in `evidence/paperless-ai-reader/`.
 
 ### Target host validation, 2026-12-17
 
@@ -486,5 +489,10 @@ Findings:
   check is kept, and pending proposals are also counted from the reader's
   own state.
 - AR-09 search: with a proposal waiting, a `notes:` search returned it to the
-  medical agent. The same search after the note's deletion was not measured;
-  Paperless reindexes a document when a note is deleted.
+  medical agent; after the rejection deleted the note, the same search no
+  longer found the document (measured on a new proposal for 237, rejected
+  as a test; the accepted content was unchanged).
+- Tags set on the wrong document three times during the pilot: a request on
+  a rejected document, held by the daily limit, and two rejections on
+  accepted documents. A rejection without a pending proposal never changes
+  content; the owner removed the extra tags.

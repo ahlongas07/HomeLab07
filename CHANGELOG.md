@@ -270,6 +270,12 @@
 
 ### Changed
 
+- Close Sprint 024 after its pilot on five medical documents: three accepted
+  with every number exact, two rejected, one as the control, for invented
+  text. The reader keeps a state set in a check although Paperless applies
+  bulk tag changes in the background, and finds its proposal note by reading
+  the notes again.
+
 - Close SPIKE-004: paperless-gpt is not adopted and stage 2 does not run;
   reviewed AI reading of poorly read medical documents is proposed as
   Sprint 024, an own service with a human check of every number, updated
