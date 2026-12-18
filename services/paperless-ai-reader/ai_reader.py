@@ -451,6 +451,9 @@ class Run:
         self.config, self.api, self.reader, self.state = config, api, reader, state
         self.now = time.time() if now is None else now
         self.tags = config.tags
+        # Paperless applies bulk tag changes in the background, so a list read
+        # in the same check can still show the old tags of these documents.
+        self.changed = set()
 
     # Bookkeeping -------------------------------------------------------------------
 
@@ -465,6 +468,7 @@ class Run:
 
     def mark(self, document_id, state):
         self.state["states"][str(document_id)] = {"state": state, "at": int(self.now)}
+        self.changed.add(int(document_id))
 
     def save(self):
         write_state(self.state)
@@ -628,7 +632,7 @@ class Run:
         waiting = [d for d in documents if tags["request"] in d["tags"]
                    and not set(d["tags"]) & {tags["rejected"], tags["failed"]}]
         for document in waiting:
-            pending = sum(1 for d in documents if tags["proposed"] in d["tags"])
+            pending = max(sum(1 for d in documents if tags["proposed"] in d["tags"]), len(self.state["pending"]))
             if self.usage()["readings"] >= self.config.daily_limit or pending >= self.config.pending_limit:
                 log(f"{len(waiting)} requests wait for the daily limit or a free review slot.")
                 break
@@ -639,6 +643,8 @@ class Run:
         observed = {d["id"]: state_of(tags, d.get("tags")) for d in self.documents()}
         states = self.state["states"]
         for document_id, state in observed.items():
+            if document_id in self.changed:
+                continue  # set by this check; the list may not show it yet
             known = states.get(str(document_id))
             if state == "none":
                 states.pop(str(document_id), None)

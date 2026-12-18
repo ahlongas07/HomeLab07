@@ -223,6 +223,31 @@ class RequestTest(ReaderCase):
         self.assertEqual(set(self.api.documents[1]["tags"]), {TAGS["proposed"]})
 
 
+class LaggingTagsTest(ReaderCase):
+    """Paperless applies bulk tag changes in the background."""
+
+    def lagging(self):
+        applied = self.api.modify_tags
+        queue = []
+        self.api.modify_tags = lambda document_id, add=(), remove=(): queue.append((document_id, add, remove))
+        return lambda: [applied(*item) for item in queue] and queue.clear()
+
+    def test_state_set_in_the_check_survives_a_stale_list(self):
+        self.api.add(1, [TAGS["request"]])
+        self.check()
+        self.api.modify_tags(1, add=[TAGS["reject"]])
+        self.lagging()
+        state = self.check()
+        self.assertEqual(state["states"]["1"]["state"], "rejected")
+
+    def test_pending_limit_holds_with_a_stale_list(self):
+        for document_id in range(1, 6):
+            self.api.add(document_id, [TAGS["request"]])
+        self.lagging()
+        self.check()
+        self.assertEqual(self.reader.calls, 3)
+
+
 class FailureTest(ReaderCase):
     def assert_failed(self, document_id, reason):
         self.assertEqual(set(self.api.documents[document_id]["tags"]), {TAGS["failed"]})

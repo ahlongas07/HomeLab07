@@ -454,3 +454,37 @@ Deviations and findings:
 - Transcriptions of the five pilot documents are in private evidence, next
   to the comparison script. The medical team compares each proposal itself
   with the same script.
+
+### Pilot (AR-14), 2026-12-17 and 2026-12-18
+
+The medical team checked every proposal against the document and its
+transcription; the owner set every tag. Results, without document text:
+
+| Document | Local OCR: character error, exact numbers | AI proposal: character error, exact numbers | Decision |
+|---|---|---|---|
+| 236 | 100 % (no text), 0 of 9 | 19.0 % and 15.6 % in two readings, 9 of 9 | Rejected twice: each reading invented different source text and omitted the same result line; the second also inverted a usage notice. It marked two cut tables as unreadable |
+| 237 | 29.2 %, 68 of 87 | 0.5 %, 87 of 87 | Accepted |
+| 235 | 69.6 %, 0 of 76 | 0.0 %, 76 of 76 | Accepted under the AR-14 rule, which covers numbers, units, ranges and dates; one wrong letter in a word was corrected by hand after the acceptance (AR-05) |
+| 272 | 66.8 %, 39 of 53 | 3.2 %, 53 of 53 | Accepted; the difference is spacing only |
+| 284 | 0.0 %, 35 of 35 in the fragment | 0.0 %, 35 of 35 in the fragment | Rejected as the control; outside the fragment it also changed two numbers in blurred address text |
+
+Findings:
+
+- In the accepted documents every number was exact. Every invention was in
+  low-resolution text around the data (sources, notices, addresses), never
+  marked unreadable, and different from one reading to the next. The human
+  check of the whole text is what caught it.
+- Proposals copy the patient identification block, as local OCR does; the
+  owner kept it during the pilot.
+- 9 readings in two days, test document included; one of them was not
+  counted because of the duplicate-note defect. The largest was a multi-page
+  PDF; every reading cost less than one cent. The daily limit held a mistaken request on the
+  wrong document until the next day.
+- Paperless applies bulk tag changes in the background: a document's state
+  could be missed until the next check, and within one check the pending
+  limit could count fewer proposals than waited. Fixed: a state set by the
+  check is kept, and pending proposals are also counted from the reader's
+  own state.
+- AR-09 search: with a proposal waiting, a `notes:` search returned it to the
+  medical agent. The same search after the note's deletion was not measured;
+  Paperless reindexes a document when a note is deleted.
