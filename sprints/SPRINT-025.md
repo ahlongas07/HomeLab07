@@ -1,6 +1,7 @@
 # SPRINT-025 — Food Log Service
 
-**Status:** Proposed
+**Status:** In progress — approved by the owner 2026-12-21; connector proof
+(FL-00) started
 
 **Classification:** Application Service
 
@@ -25,7 +26,7 @@ Stated by the owner in the initial specification (2026-12-18 and 2026-12-19):
 - **The assistant writes only after the owner confirms** the list it shows.
 - **MariaDB.** The data goes to its own database on the shared instance.
 
-Confirmed when the owner approves this Sprint:
+Confirmed by the owner with the approval of this Sprint (2026-12-21):
 
 - **Reduced first delivery.** Photos and files, timed events, and watch
   activity with its energy balance are not part of this Sprint. Symptoms and
