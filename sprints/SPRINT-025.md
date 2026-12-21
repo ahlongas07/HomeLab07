@@ -5,7 +5,7 @@
 same day with its food table; first meal registered from the phone the same
 day (7 entries in one operation, stored only after the owner approved it), and
 an entry corrected, another deleted and restored, all correct in the database;
-reading through the REST API, backup restore and time per meal pending
+backup restore and time per meal pending
 
 **Classification:** Application Service
 
@@ -61,6 +61,10 @@ Confirmed by the owner with the approval of this Sprint (2026-12-21):
   the only user, so the server does not second-guess the owner. Checks for
   absurd amounts live in the assistant's skill; the server keeps only the
   integrity of the data.
+- **The project threads stay out of this Sprint (owner, 2026-12-21).** The
+  REST API is built, tested and deployed, but closed: no `<rest-token>` is
+  issued, so every request is refused. Its use on the target host is not part
+  of the validation.
 - **Accepted risk: health-related data reaches the assistant's provider.**
   Everything the assistant reads or writes passes through it.
 
@@ -96,7 +100,8 @@ instead of from a conversation, so a complete 14-day intake log can start.
 - The Keycloak client, role and audience of the connector.
 - The public route, metrics, backup coverage and restore procedure.
 - The text to add to the assistant's project instructions, and the steps to
-  add the domain and `<rest-token>` to its environment, as for Paperless-ngx.
+  add the domain and `<rest-token>` to its environment, as for Paperless-ngx,
+  when the owner opens the REST API.
 
 ### Excluded
 
@@ -351,14 +356,15 @@ owner to the assistant's project and to its follow-up skill:
 - Sign-in tests with synthetic keys: expired token, other issuer, other
   audience, missing role, `<rest-token>` at `/mcp` and the reverse.
 - A migration applied twice changes nothing.
+- Reads through the REST API with a synthetic token, and every write through it
+  refused.
 - `docker compose config`, image scan, security audit and platform status.
 - On the target host:
   - both doors answer through the public route, and refuse without a token;
   - the connector is added on the web, signs in through Keycloak and works
     from the phone; another account is refused;
   - a list of 3 foods is registered, corrected, deleted and restored through
-    the connector, and read through the REST API;
-  - a write attempted through the REST API is refused;
+    the connector;
   - logs and metrics hold no food, amount, weight, note or token;
   - a restore of the backup into a disposable MariaDB returns every table
     with the same row counts.
