@@ -26,7 +26,7 @@ low scores. Only its own failure or staleness alerts, as for every batch job.
 
 | Item | Choice |
 |---|---|
-| Runtime | Python 3.13 standard library on Alpine 3.25, pinned by digest |
+| Runtime | Python 3.13 standard library on Alpine 3.25, pinned by digest, with the shared hardening of HomeLab07 Python images (`docs/security/VULNERABILITY_MANAGEMENT.md`) |
 | Text layer | `pdftotext` from `poppler-utils` 25.12.0 |
 | General word list | hunspell `en_US` (`hunspell-en-us` 2020.12.07) and `es_AR` (`hunspell-es-ar` 2.9) expanded at build time, folded to lower case without accents; SHA-256 pinned in the `Dockerfile` |
 | Schedule | The container itself: at start, after a change (hourly check) and at least once a day |

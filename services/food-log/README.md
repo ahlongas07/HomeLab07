@@ -20,7 +20,7 @@ exams.
 
 | Component | Choice |
 |---|---|
-| Runtime | Python 3.13 on Alpine, pinned by digest |
+| Runtime | Python 3.13 on Alpine, pinned by digest, with the shared hardening of HomeLab07 Python images (`docs/security/VULNERABILITY_MANAGEMENT.md`) |
 | Connector | Official MCP Python SDK, streamable HTTP without sessions |
 | Sign-in | Keycloak access tokens, checked with PyJWT |
 | Data | Shared MariaDB, own database |

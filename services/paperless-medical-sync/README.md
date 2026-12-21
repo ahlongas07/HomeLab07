@@ -30,7 +30,7 @@ failure, rebuild or removal never restarts or changes Paperless.
 
 | Capability | Selection |
 |---|---|
-| Image | Built locally from `python:3.13-alpine3.25` pinned by digest |
+| Image | Built locally from `python:3.13-alpine3.25` pinned by digest, with the shared hardening of HomeLab07 Python images (`docs/security/VULNERABILITY_MANAGEMENT.md`) |
 | PDF decryption | `qpdf` 12.4.2-r0 |
 | Code | Python standard library only; `pip` is removed from the image |
 | Scheduling | Container entrypoint loop: run at start, on settled source changes and daily; no host cron or systemd |

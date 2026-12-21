@@ -2,6 +2,11 @@
 
 ### Security
 
+- Apply one hardening block to the five HomeLab07 Python images (food log, AI
+  reader, OCR score, medical and quote sync): pin the fixed `busybox`,
+  `busybox-binsh` and `ssl_client` releases, and remove SQLite, `apk` and
+  unused Python modules while keeping the package record for scans. The rebuilt
+  images report no high or critical finding.
 - Harden the platform host and containers (Sprint 021):
   - SSH accepts only public keys for every account, including `root`, through
     a HomeLab07 drop-in; a recovery key is stored off the host.

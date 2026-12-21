@@ -33,7 +33,7 @@ tags, custom fields or permissions.
 
 | Component | Choice |
 |---|---|
-| Runtime | Python 3.13 on Alpine, pinned by digest |
+| Runtime | Python 3.13 on Alpine, pinned by digest, with the shared hardening of HomeLab07 Python images (`docs/security/VULNERABILITY_MANAGEMENT.md`) |
 | Provider client | The provider's official Python SDK, every package pinned by hash in `requirements.txt`; pip is removed from the image |
 | Paperless client | Standard library, REST API version 10 |
 | Model | `<ai-model>` in private configuration, thinking off (`disabled`, or `between_tools` for models that refuse `disabled`) |
