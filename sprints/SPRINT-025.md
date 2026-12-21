@@ -2,7 +2,10 @@
 
 **Status:** In progress — approved by the owner 2026-12-21; connector proof
 (FL-00) passed the same day, next-day check pending; service deployed the
-same day, validation from the phone and food table pending
+same day with its food table; first meal registered from the phone the same
+day (7 entries in one operation, stored only after the owner approved it), and
+an entry corrected, another deleted and restored, all correct in the database;
+reading through the REST API, backup restore and time per meal pending
 
 **Classification:** Application Service
 
@@ -157,8 +160,10 @@ instead of from a conversation, so a complete 14-day intake log can start.
 
   `seed/0002_alimentos.csv` holds 172 foods: 75 from USDA SR Legacy, 23 from
   ICBF and 74 estimates. The check gives no error and no doubt. The owner
-  approved it on 2026-12-21; the comparison of the ICBF rows is pending and
-  the seed is not loaded. Labelled products are not in it; they are created as
+  approved it on 2026-12-21 and decided to load it without waiting for the
+  comparison of the ICBF rows, which is pending; a correction is a new version.
+  Loaded on the target host the same day: 172 rows in the database, all equal
+  to the file. Labelled products are not in it; they are created as
   own foods (FL-02).
 - **FL-02 Own foods.** **Given** a label or an estimate, **when** a food is
   created, **then** it is stored per 100 g with source `etiqueta`, `propio` or
