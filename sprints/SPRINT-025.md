@@ -90,7 +90,8 @@ instead of from a conversation, so a complete 14-day intake log can start.
 - Its database, versioned migrations and reviewed food seed.
 - The Keycloak client, role and audience of the connector.
 - The public route, metrics, backup coverage and restore procedure.
-- The text to add to the assistant's project instructions.
+- The text to add to the assistant's project instructions, and the steps to
+  add the domain and `<rest-token>` to its environment, as for Paperless-ngx.
 
 ### Excluded
 
@@ -114,9 +115,18 @@ instead of from a conversation, so a complete 14-day intake log can start.
     outside the repository; the Caddy route is versioned.
   - **Passes when** the owner adds the connector once on the web, signs in
     through Keycloak and from then on gets the text using only the phone; the
-    connection still works after the access token expires; and a call without a token, with an
-    expired token, for another audience, or from an account without the role
-    is refused.
+    connection still works after the access token expires; and a call without
+    a token, with an expired token, for another audience, or from an account
+    without the role is refused.
+  - The proof settles the exact `<assistant-callback-url>`, because the
+    published guides differ. The client starts with the address in the
+    provider's current authentication guide; if Keycloak refuses the
+    redirect, the address it received is checked against the provider's
+    domain and replaces it. A wildcard is never used, and only one address
+    stays.
+  - It also proves that the identifier and secret of `<connector-client>`,
+    entered by hand in the assistant, are kept: the connector signs in again
+    after being disconnected, without typing them again.
   - The result records whether Cloudflare let the connector through without
     an exception, and which one it needed if not.
   - **If it fails**, the work stops and the route and the client are removed.
@@ -129,9 +139,16 @@ instead of from a conversation, so a complete 14-day intake log can start.
 
 - **FL-01 Seed.** A versioned migration loads the seed of about 115 local
   foods and dishes: values per 100 g of energy, protein, carbohydrate, fat and
-  fibre, typical portion, aliases and source. The owner names who reviews the
-  values; the migration is not merged before that review. The seed changes
-  only by a new migration.
+  fibre, typical portion, aliases and source. The seed changes only by a new
+  migration, and it is merged only after this review (owner, 2026-12-21):
+  - the owner's agent prepares the table, with the composition table and
+    entry used for each food, and whether the weight is raw or cooked. A food
+    without a source is marked `estimado`, never given one;
+  - an automatic check compares the energy with the one calculated from
+    protein, carbohydrate and fat, and looks for duplicates, missing values
+    and impossible portions;
+  - the owner compares with the source the 20 foods eaten most often and
+    every food the check marks.
 - **FL-02 Own foods.** **Given** a label or an estimate, **when** a food is
   created, **then** it is stored per 100 g with source `etiqueta`, `propio` or
   `estimado`, and can be corrected. A correction never changes past entries.
@@ -151,6 +168,16 @@ instead of from a conversation, so a complete 14-day intake log can start.
   the same content arrives again, **then** the first answer is returned and
   nothing is created; with other content, the call is refused. Keys are
   kept 30 days, and the key is a required argument of `registrar_comida`.
+- **FL-05a Time of the meal.** The time matters to follow the plan, so every
+  entry says where its time comes from:
+  - stated by the owner: stored as given;
+  - not stated, for the active day: the server stores the time of
+    registration and marks it `hora_registro`;
+  - not stated, for an earlier day: the time stays empty, because the time of
+    registration would be false.
+
+  Queries show the mark. Within an active day, times after midnight sort
+  after those of the evening.
 - **FL-06 Correct and delete.** Grams, meal, date and time can be corrected,
   with recalculation. A deleted entry disappears from every query and total,
   can be restored for 30 days, and is then removed.
@@ -244,7 +271,7 @@ food never rewrites the past.
 | Table | Content |
 |---|---|
 | `alimento` | Name, aliases, values per 100 g, portion, source |
-| `entrada` | Date, time, meal, optional food, name, grams, nutrients, source, confirmed amount, `texto_original`, author, deletion time |
+| `entrada` | Date, time and its origin, meal, optional food, name, grams, nutrients, source, confirmed amount, `texto_original`, author, deletion time |
 | `dia` | Date, opening and closing times, weight, note |
 | `idempotencia` | Key, identity, content hash, answer, creation time |
 | `auditoria` | Time, identity, action, entity, before and after as JSON |
@@ -291,6 +318,8 @@ owner to the assistant's project and to its follow-up skill:
 - on "new day", if the active day is already today and has meals, ask before
   opening tomorrow;
 - search the foods first, and use `alimento_id` when the match is good;
+- when the owner tells a meal that already passed ("I had lunch a while ago"),
+  ask for the approximate time instead of leaving it out;
 - send the owner's words and one idempotency key per list;
 - turn relative dates into dates in `America/Bogota`;
 - answer "what did I eat" from the server, never from the conversation;
@@ -300,7 +329,8 @@ owner to the assistant's project and to its follow-up skill:
 
 - FL-00 passed and recorded before the service is built.
 - Unit tests with synthetic data: calculation, totals and estimated share,
-  every FL-07 refusal, retries, delete and restore, the FL-08 day changes,
+  every FL-07 refusal, the origin of each time, retries, delete and restore,
+  the FL-08 day changes,
   accents in search, CSV escaping, and audit of every write.
 - Sign-in tests with synthetic keys: expired token, other issuer, other
   audience, missing role, `<rest-token>` at `/mcp` and the reverse.
