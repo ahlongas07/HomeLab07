@@ -1,0 +1,70 @@
+x-food-log: &food-log
+  build:
+    context: .
+  image: homelab07/food-log:sprint-025
+  user: "${FOOD_LOG_UID:?FOOD_LOG_UID is required}:${FOOD_LOG_GID:?FOOD_LOG_GID is required}"
+  read_only: true
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  mem_limit: ${FOOD_LOG_MEMORY_LIMIT:-256m}
+  cpus: 1
+  pids_limit: 64
+
+services:
+  food-log:
+    <<: *food-log
+    container_name: homelab07-food-log
+    restart: unless-stopped
+    environment:
+      FOOD_LOG_DOMAIN: ${FOOD_LOG_DOMAIN:?FOOD_LOG_DOMAIN is required}
+      FOOD_LOG_ISSUER: ${FOOD_LOG_ISSUER:?FOOD_LOG_ISSUER is required}
+      FOOD_LOG_JWKS_URL: ${FOOD_LOG_JWKS_URL:?FOOD_LOG_JWKS_URL is required}
+      FOOD_LOG_CLIENT: ${FOOD_LOG_CLIENT:?FOOD_LOG_CLIENT is required}
+      FOOD_LOG_AUDIENCE: ${FOOD_LOG_AUDIENCE:?FOOD_LOG_AUDIENCE is required}
+      FOOD_LOG_ROLE: ${FOOD_LOG_ROLE:?FOOD_LOG_ROLE is required}
+      FOOD_LOG_REST_TOKEN_SHA256: ${FOOD_LOG_REST_TOKEN_SHA256:?FOOD_LOG_REST_TOKEN_SHA256 is required}
+      FOOD_LOG_GOALS: ${FOOD_LOG_GOALS:-}
+      FOOD_LOG_DB_HOST: ${FOOD_LOG_DB_HOST:?FOOD_LOG_DB_HOST is required}
+      FOOD_LOG_DB_NAME: ${FOOD_LOG_DB_NAME:?FOOD_LOG_DB_NAME is required}
+      # The connector writes with one user and the API reads with another. The
+      # administration user never reaches this container.
+      FOOD_LOG_DB_APP_USER: ${FOOD_LOG_DB_APP_USER:?FOOD_LOG_DB_APP_USER is required}
+      FOOD_LOG_DB_APP_PASSWORD: ${FOOD_LOG_DB_APP_PASSWORD:?FOOD_LOG_DB_APP_PASSWORD is required}
+      FOOD_LOG_DB_READ_USER: ${FOOD_LOG_DB_READ_USER:?FOOD_LOG_DB_READ_USER is required}
+      FOOD_LOG_DB_READ_PASSWORD: ${FOOD_LOG_DB_READ_PASSWORD:?FOOD_LOG_DB_READ_PASSWORD is required}
+    volumes:
+      - ${FOOD_LOG_METRICS_ROOT:?FOOD_LOG_METRICS_ROOT is required}:/metrics
+    networks:
+      # MariaDB and the Keycloak signature keys.
+      - homelab07-internal
+      # Caddy. The service makes no outbound call.
+      - homelab07-proxy
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/healthz', timeout=5)"]
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # Runs only on demand: ./operation/food-log.sh migrate
+  food-log-manage:
+    <<: *food-log
+    profiles: ["manage"]
+    entrypoint: ["python3", "manage.py"]
+    environment:
+      FOOD_LOG_DB_HOST: ${FOOD_LOG_DB_HOST:?FOOD_LOG_DB_HOST is required}
+      FOOD_LOG_DB_NAME: ${FOOD_LOG_DB_NAME:?FOOD_LOG_DB_NAME is required}
+      FOOD_LOG_DB_ADMIN_USER: ${FOOD_LOG_DB_ADMIN_USER:?FOOD_LOG_DB_ADMIN_USER is required}
+      FOOD_LOG_DB_ADMIN_PASSWORD: ${FOOD_LOG_DB_ADMIN_PASSWORD:?FOOD_LOG_DB_ADMIN_PASSWORD is required}
+    networks:
+      - homelab07-internal
+
+networks:
+  homelab07-internal:
+    name: homelab07-internal
+    external: true
+  homelab07-proxy:
+    name: homelab07-proxy
+    external: true

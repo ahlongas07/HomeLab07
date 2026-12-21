@@ -127,6 +127,21 @@ start it after Paperless:
 The first check must report no new reading: requests are read only when the
 AI request tag is on a document.
 
+## Food log
+
+Its data is in the shared MariaDB and returns with the database dump; the
+service keeps no other state. With the private environment restored, recreate
+the users and rights, then start it after Keycloak and Caddy:
+
+```bash
+./operation/compose.sh food-log build
+./operation/food-log.sh db-init
+./operation/compose.sh food-log up -d
+```
+
+`db-init` must report `nothing to apply`. Keycloak restores the connector
+client with its realm; the owner checks one read from the phone.
+
 ## Jellyfin
 
 Restore configuration with the approved UID/GID and attach existing source

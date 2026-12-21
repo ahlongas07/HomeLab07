@@ -25,6 +25,7 @@ readonly -a PLATFORM_SERVICES=(
     paperless-quote-sync
     paperless-ocr-score
     paperless-ai-reader
+    food-log
     homebridge
     cloudflare-ddns
     landing-page
@@ -112,6 +113,7 @@ service_label() {
         paperless-quote-sync) echo "Paperless Quote Sync" ;;
         paperless-ocr-score) echo "Paperless OCR Score" ;;
         paperless-ai-reader) echo "Paperless AI Reader" ;;
+        food-log) echo "Food Log" ;;
         homebridge) echo "Homebridge" ;;
         cloudflare-ddns) echo "Cloudflare Dynamic DNS" ;;
         landing-page) echo "Landing Page" ;;

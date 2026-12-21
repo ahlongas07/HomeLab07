@@ -294,7 +294,7 @@ if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
         fi
     done
     # Optional services: the backup stops and restarts them when they run.
-    for container_name in homelab07-paperless-ai-reader; do
+    for container_name in homelab07-paperless-ai-reader homelab07-food-log; do
         if docker inspect "${container_name}" >/dev/null 2>&1; then
             pass "Optional runtime is present: ${container_name#homelab07-}"
         else

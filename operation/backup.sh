@@ -245,8 +245,9 @@ docker inspect -f '{{.Name}}|{{.Config.Image}}|{{.Image}}' \
     homelab07-landing-page \
     > "${run_dir}/images.txt"
 # Optional services: recorded only when their container exists. The AI reader
-# keeps its state under the private root, which is captured either way.
-for optional_container in homelab07-paperless-ai-reader; do
+# keeps its state under the private root and the food log in MariaDB, which are
+# captured either way.
+for optional_container in homelab07-paperless-ai-reader homelab07-food-log; do
     if docker inspect "${optional_container}" >/dev/null 2>&1; then
         docker inspect -f '{{.Name}}|{{.Config.Image}}|{{.Image}}' "${optional_container}" >> "${run_dir}/images.txt"
     fi
@@ -381,7 +382,7 @@ jq -n \
       components: [
         "repository", "private-configuration", "mariadb",
         "caddy", "nextcloud", "keycloak", "paperless-ngx",
-        "paperless-medical-sync", "paperless-quote-sync", "paperless-ocr-score", "paperless-ai-reader", "jellyfin", "homebridge", "landing-page",
+        "paperless-medical-sync", "paperless-quote-sync", "paperless-ocr-score", "paperless-ai-reader", "food-log", "jellyfin", "homebridge", "landing-page",
         "valkey", "cloudflare-ddns"
       ],
       services: $images,

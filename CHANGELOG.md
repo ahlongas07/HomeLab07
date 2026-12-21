@@ -57,6 +57,15 @@
 
 ### Added
 
+- Add the food log service (Sprint 025): the owner registers meals by telling
+  the assistant from the phone. A remote MCP connector, signed in through
+  Keycloak, writes and reads; a read-only API with its own token serves the
+  assistant's project threads. The server calculates nutrients and totals,
+  shows how much is estimated, keeps deleted entries 30 days, answers retries
+  without duplicates and audits every write. Data in its own MariaDB database
+  with three users: schema, connector and read-only. The connector was first
+  proven with a disposable service on the final route.
+
 - Add the Paperless AI reader (Sprint 024): on the owner's request tag, it
   reads a medical document with the accepted provider, thinking off, and
   proposes the text as a Paperless note; the content changes only after the

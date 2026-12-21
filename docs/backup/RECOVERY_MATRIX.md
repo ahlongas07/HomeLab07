@@ -18,6 +18,7 @@
 | Landing Page | Repository source | Repository recovery only | 14 | Rendered milestone and HTTPS publication |
 | Valkey | Transient memory | No runtime backup | 15 | Empty restart and application cache recovery |
 | Dynamic DNS | Private configuration only | Encrypted private configuration snapshot | 16 | Container starts and reconciles DNS without exposing token values |
+| Food log | Dedicated MariaDB database and private configuration | Logical all-database dump, consistent while it runs, plus encrypted private configuration | 17 | `db-init` applies nothing, row counts per table and one read from the phone |
 
 The numerical order is the normal dependency sequence. Incident scope may
 permit restoring a single component, but its dependencies and matching recovery
