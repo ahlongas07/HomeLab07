@@ -1,8 +1,8 @@
 # SPRINT-025 — Food Log Service
 
 **Status:** In progress — approved by the owner 2026-12-21; connector proof
-(FL-00) passed the same day, next-day check pending; service implemented in
-the repository, not deployed
+(FL-00) passed the same day, next-day check pending; service deployed the
+same day, validation from the phone and food table pending
 
 **Classification:** Application Service
 

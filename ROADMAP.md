@@ -49,7 +49,8 @@ The README links here instead of maintaining a separate sprint summary.
 | SPIKE-003 — Observability Depth and NAS Command Center | Track A completed through Sprint 014; remaining tracks proposed | Defer other tracks pending separate scope approval. |
 | SPIKE-004 — AI Assistance for the Medical Archive | Completed 2026-12-16; paperless-gpt not adopted | None. Reviewed AI reading continues in Sprint 024. |
 | Sprint 024 — Reviewed AI Reading for the Medical Archive | Completed 2026-12-17 | None. |
-| Sprint 025 — Food Log Service | In progress; approved 2026-12-21 | Connector proof (FL-00) before the service is built. |
+| Sprint 025 — Food Log Service | In progress; deployed 2026-12-21 | Reviewed food table and validation from the phone. |
+| SPIKE-005 — Food Log Photos | Proposed 2026-12-21 | Owner approval to start. |
 
 No other Sprint is designated active. Items described as proposed, deferred or
 pending validation must not be treated as completed work.
