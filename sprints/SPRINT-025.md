@@ -35,6 +35,9 @@ Confirmed when the owner approves this Sprint:
   are sums and averages by date. MariaDB is already operated, secured and
   backed up; `texto_original` keeps the free text and the audit uses JSON
   columns.
+- **Registered only from the phone (owner, 2026-12-21).** The owner always
+  carries the phone and logs everything there. The web is used once, to add
+  the connector, and otherwise only to consult from the laptop.
 - **Connector proven first (owner, 2026-12-21).** The connector is the only
   public door that writes and the only part of the design not yet tried on
   the platform, so a disposable proof comes before any other work (FL-00).
@@ -106,16 +109,17 @@ instead of from a conversation, so a complete 14-day intake log can start.
   - It uses the final route, `<food-log-domain>`, `<connector-client>` and
     `<food-log-role>`, so what is proven is what is later used. Its code stays
     outside the repository; the Caddy route is versioned.
-  - **Passes when** the owner adds the connector on the web, signs in through
-    Keycloak and gets the text from the phone; the connection still works
+  - **Passes when** the owner adds the connector once on the web, signs in
+    through Keycloak and from then on gets the text using only the phone; the connection still works
     after the access token expires; and a call without a token, with an
     expired token, for another audience, or from an account without the role
     is refused.
   - The result records whether Cloudflare let the connector through without
     an exception, and which one it needed if not.
-  - **If it fails**, the work stops, the route and the client are removed,
-    and the owner decides whether the Sprint continues with the REST API
-    only.
+  - **If it fails**, the work stops and the route and the client are removed.
+    The REST API alone does not meet the objective, because the owner could
+    not register from the phone; the owner decides whether another way in
+    justifies the Sprint.
   - At the end the disposable container and its image are deleted.
 
 ### Foods (FL-01 and FL-02)
