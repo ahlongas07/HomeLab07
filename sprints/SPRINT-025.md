@@ -1,7 +1,7 @@
 # SPRINT-025 — Food Log Service
 
 **Status:** In progress — approved by the owner 2026-12-21; connector proof
-(FL-00) started
+(FL-00) passed the same day, next-day check pending
 
 **Classification:** Application Service
 
@@ -362,3 +362,25 @@ Record outcome, sanitized validation summary, deviations and residual work here.
 Detailed private evidence remains in its approved private location.
 Update the affected living specification under `/specs` before marking this
 Sprint complete.
+
+### Connector proof (FL-00), 2026-12-21
+
+A disposable connector with one read-only tool and no data, on the final
+route, `<connector-client>` and `<food-log-role>`:
+
+| Check | Result |
+|---|---|
+| Phone | Added once on the web; the fixed text was returned in the phone's chat |
+| Cloudflare | The provider reached the service with no exception. A generic library agent is refused with `403`, as on the other routes |
+| `<assistant-callback-url>` | The address of the provider's authentication guide is the one used; the client refuses any other and requires PKCE |
+| Client identifier and secret | Kept: after disconnecting, only the owner's password and OTP were asked |
+| Renewal | The 5-minute access token was renewed without a new sign-in. The session is an offline one, valid for 30 days without use |
+| Account without the role | Refused within minutes of removing the role, and accepted again after restoring it |
+| Synthetic tokens | Expired, other issuer, audience, client, key, algorithm or token type, without expiry, and other host: all refused |
+
+- The realm has a single user, which holds `<food-log-role>`; the refusal was
+  tested by removing the role from it.
+- `caddy.env` must hold the domain before the route reaches the host: without
+  it the proxy configuration is invalid and no route would start again.
+- The connection after a day without use is not verified yet. The disposable
+  container stays until then.
