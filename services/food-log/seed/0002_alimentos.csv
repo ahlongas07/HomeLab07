@@ -1,0 +1,173 @@
+nombre,alias,estado,kcal,prot_g,carb_g,grasa_g,fibra_g,porcion_nombre,porcion_g,fuente,referencia
+"Huevo entero, crudo",huevo completo,crudo,149,12.6,0.3,10.8,0,unidad,50,base,"ICBF TCAC 2018, J004: Huevo de gallina, entero, crudo"
+"Huevo entero, cocido",huevo duro; huevo sancochado,cocido,155,12.6,1.1,10.6,0,unidad,50,base,"USDA SR Legacy, FDC 173424: Egg, whole, cooked, hard-boiled"
+Huevo revuelto,huevos revueltos,preparado,149,10,1.6,11,0,porción,100,base,"USDA SR Legacy, FDC 172187: Egg, whole, cooked, scrambled"
+"Pechuga de pollo sin piel, cruda",,crudo,120,22.5,0,2.6,0,porción,150,base,"USDA SR Legacy, FDC 171077: Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw"
+Pechuga de pollo cocida,pollo a la plancha; pollo asado sin piel,cocido,164,29.7,0.2,4.9,0,porción,135,base,"ICBF TCAC 2018, F086: Pollo, pechuga sin piel, asada, sin sal"
+"Pollo cocido, carne oscura sin piel",muslo de pollo,cocido,173,25,0,8.1,0,porción,120,base,"ICBF TCAC 2018, F093: Pollo, pierna sin piel, cocida, sin sal"
+Carne de res magra cruda,bistec magro,crudo,139,21.8,0,5.7,0,porción,150,base,"ICBF TCAC 2018, F099: Res, carne magra, cruda"
+Carne de res magra cocida,res a la plancha; bistec,cocido,200,29,0,9,0,porción,150,estimado,
+Carne molida de res cocida,molida en salsa,cocido,250,25.9,0,15.4,0,porción,135,base,"USDA SR Legacy, FDC 174032: Beef, ground, 85% lean meat / 15% fat, patty, cooked, broiled"
+Lomo de cerdo crudo,,crudo,110,21.5,0.3,2.5,0,porción,150,base,"ICBF TCAC 2018, F019: Cerdo, lomo, crudo"
+Lomo de cerdo cocido,cerdo a la plancha,cocido,170,35.1,0,3.2,0,porción,135,base,"ICBF TCAC 2018, F018: Cerdo, lomo, cocido, sin sal"
+"Costilla de cerdo cocida, sin hueso",,cocido,258,29.5,0,15.6,0,porción,175,base,"ICBF TCAC 2018, F014: Cerdo, costilla, cocida, sin sal"
+"Costilla de cerdo al horno, sin hueso",costilla BBQ sin salsa,cocido,341,24.4,0,27,0,porción,175,base,"ICBF TCAC 2018, F016: Cerdo, costilla, horneada, sin sal"
+Tocineta cocida,bacon; panceta,cocido,541,37,1.4,41.8,0,porción,15,base,"USDA SR Legacy, FDC 167712: Pork, cured, bacon, cooked, broiled, pan-fried or roasted, reduced sodium"
+"Atún en agua, escurrido",tuna en agua,cocido,127,24.2,0.9,3,0,porción,135,base,"ICBF TCAC 2018, E004: Atún, enlatado en agua"
+Atún fresco cocido,atún a la plancha,cocido,130,29.1,0,0.6,0,porción,135,base,"USDA SR Legacy, FDC 172006: Fish, tuna, yellowfin, fresh, cooked, dry heat"
+Salmón cocido,,cocido,206,22.1,0,12.3,0,porción,125,base,"USDA SR Legacy, FDC 175168: Fish, salmon, Atlantic, farmed, cooked, dry heat"
+Chicharrón de cerdo,,preparado,599,20.8,2.8,56.1,0,porción,45,base,"ICBF TCAC 2018, F030: Cerdo, tocino, frito en su propia grasa (chicharrón), con sal"
+Queso fresco,queso blanco; queso campesino,preparado,301,17.5,0.3,25.5,0,porción,40,base,"ICBF TCAC 2018, G017: Queso fresco, semiduro, semigraso, tipo campesino"
+Queso mozzarella,,preparado,295,22.9,3.1,21.4,0,porción,32.5,base,"ICBF TCAC 2018, G019: Queso fresco, semiduro, semigraso, tipo mozzarella"
+Queso amarillo,queso tipo americano; tajada de queso,preparado,330,20,2,26,0,tajada,22,estimado,
+Queso crema,,preparado,350,6.2,5.5,34.4,0,porción,22.5,base,"USDA SR Legacy, FDC 173418: Cheese, cream"
+Leche entera,leche de vaca,preparado,55,3.2,3.4,3.2,0,vaso,206,base,"ICBF TCAC 2018, G012: Leche de vaca, entera, líquida, pasteurizada"
+Yogur natural entero,yogurt natural,preparado,61,3.5,4.7,3.2,0,porción,162.5,base,"USDA SR Legacy, FDC 171284: Yogurt, plain, whole milk"
+Aguacate Hass,palta,crudo,221,1.3,13.5,16.4,6.8,porción,65,base,"ICBF TCAC 2018, C001: Aguacate Hass, crudo"
+Aguacate criollo o Lorena,palta criolla,crudo,179,1.6,10,13.3,6.6,porción,65,base,"ICBF TCAC 2018, C002: Aguacate Lorena, crudo"
+Tomate rojo,,crudo,18,0.9,3.9,0.2,1.2,porción,75,base,"USDA SR Legacy, FDC 170457: Tomatoes, red, ripe, raw, year round average"
+Cebolla cabezona,,crudo,40,1.1,9.3,0.1,1.7,porción,30,base,"USDA SR Legacy, FDC 170000: Onions, raw"
+Zanahoria,,crudo,41,0.9,9.6,0.2,2.8,porción,45,base,"USDA SR Legacy, FDC 170393: Carrots, raw"
+Repollo blanco,col,crudo,25,1.3,5.8,0.1,2.5,porción,75,base,"USDA SR Legacy, FDC 169975: Cabbage, raw"
+Repollo morado,col morada,crudo,31,1.4,7.4,0.2,2.1,porción,45,base,"USDA SR Legacy, FDC 169977: Cabbage, red, raw"
+Lechuga,,crudo,15,1.4,2.9,0.1,1.3,porción,45,base,"USDA SR Legacy, FDC 169249: Lettuce, green leaf, raw"
+Pepino cohombro,,crudo,15,0.7,3.6,0.1,0.5,porción,75,base,"USDA SR Legacy, FDC 168409: Cucumber, with peel, raw"
+Brócoli,,crudo,34,2.8,6.6,0.4,2.6,porción,75,base,"USDA SR Legacy, FDC 170379: Broccoli, raw"
+Champiñones,hongos,crudo,22,3.1,3.3,0.3,1,porción,55,base,"USDA SR Legacy, FDC 169251: Mushrooms, white, raw"
+Papa común,,crudo,77,2,17.5,0.1,2.1,porción,125,base,"USDA SR Legacy, FDC 170026: Potatoes, flesh and skin, raw"
+Papa cocida,papa sancochada,cocido,87,1.9,20.1,0.1,1.8,porción,125,base,"USDA SR Legacy, FDC 170438: Potatoes, boiled, cooked in skin, flesh, without salt"
+Papa criolla cocida,papa amarilla,cocido,85,1.4,18.1,0,3,porción,125,base,"ICBF TCAC 2018, B070: Papa criolla, con cáscara, cocida, sin sal"
+Papa frita,papas a la francesa,cocido,312,3.4,41.4,14.7,3.8,porción,100,base,"USDA SR Legacy, FDC 170698: Fast foods, potato, french fried in vegetable oil"
+Arroz blanco crudo,arroz seco,crudo,365,7.1,80,0.7,1.3,porción,70,base,"USDA SR Legacy, FDC 168877: Rice, white, long-grain, regular, raw, enriched"
+Arroz blanco cocido,arroz del almuerzo,cocido,130,2.7,28.2,0.3,0.4,porción,125,base,"USDA SR Legacy, FDC 168878: Rice, white, long-grain, regular, enriched, cooked"
+Arroz con verduras cocido,arroz con vegetales,preparado,145,3,29,2,1.5,porción,125,estimado,
+Fríjol rojo cocido,cargamanto,cocido,127,8.7,22.8,0.5,7.4,porción,115,base,"USDA SR Legacy, FDC 175194: Beans, kidney, red, mature seeds, cooked, boiled, without salt"
+Lentejas cocidas,,cocido,116,9,20.1,0.4,7.9,porción,115,base,"USDA SR Legacy, FDC 172421: Lentils, mature seeds, cooked, boiled, without salt"
+Garbanzo cocido,garbanzos,cocido,164,8.9,27.4,2.6,7.6,porción,100,base,"USDA SR Legacy, FDC 173757: Chickpeas (garbanzo beans, bengal gram), mature seeds, cooked, boiled, without salt"
+Maíz dulce cocido,mazorca desgranada,cocido,96,3.4,21,1.5,2.4,porción,60,base,"USDA SR Legacy, FDC 169999: Corn, sweet, yellow, cooked, boiled, drained, without salt"
+Plátano maduro crudo,,crudo,122,1.3,31.9,0.3,1.7,porción,100,base,"USDA SR Legacy, FDC 169130: Plantains, yellow, raw"
+Plátano maduro asado,,cocido,155,1.5,41.4,0.2,2.2,porción,100,base,"USDA SR Legacy, FDC 169131: Plantains, yellow, baked"
+Plátano maduro cocido,,cocido,130,0.8,30.1,0.2,2.3,porción,100,base,"ICBF TCAC 2018, B088: Plátano hartón, maduro, cocido, sin sal"
+Plátano frito,tajadas de maduro,cocido,312,1.2,52.6,10.2,2.5,porción,80,base,"ICBF TCAC 2018, B090: Plátano hartón, maduro, frito, en tajadas, sin sal"
+Arepa de maíz blanco,arepa tradicional,cocido,218,5,45,2.5,3.5,unidad,80,estimado,
+Arepa de maíz amarillo,arepa amarilla,cocido,220,5,44,3,4,unidad,80,estimado,
+Arepa frita,,cocido,280,5,42,10,3,unidad,80,estimado,
+Harina de maíz precocida,masa seca,crudo,380,9.1,73.9,3.7,7.5,porción,50,base,"ICBF TCAC 2018, A034: Harina de maíz blanco, precocida"
+Pan blanco,pan tajado; pan de molde,preparado,278,8.9,56.8,1.6,0.7,tajada,30,base,"ICBF TCAC 2018, A061: Pan blanco, tipo molde, horneado"
+Pan integral,,preparado,279,9.4,50.4,3.1,6.5,tajada,30,base,"ICBF TCAC 2018, A069: Pan integral, regular, horneado"
+Pan brioche,pan de hamburguesa,preparado,330,9,50,10,2,unidad,70,estimado,
+Galleta soda,galletas saltinas,preparado,434,9.2,71.5,11.8,3,unidad,12,base,"USDA SR Legacy, FDC 175057: Crackers, saltines, unsalted tops (includes oyster, soda, soup)"
+Galleta dulce,galletas dulces,preparado,470,6,70,18,2,unidad,12,estimado,
+Avena en hojuelas seca,,crudo,379,13.2,67.7,6.5,10.1,porción,35,base,"USDA SR Legacy, FDC 173904: Cereals, oats, regular and quick, not fortified, dry"
+Pasta cocida,espagueti,cocido,158,5.8,30.9,0.9,1.8,porción,125,base,"USDA SR Legacy, FDC 168928: Pasta, cooked, unenriched, without added salt"
+Yuca cocida,,cocido,157,0.7,36.6,0.2,2.7,porción,100,base,"ICBF TCAC 2018, B106: Yuca blanca, sin cáscara, cocida, sin sal"
+Papaya,,crudo,43,0.5,10.8,0.3,1.7,porción,125,base,"USDA SR Legacy, FDC 169926: Papayas, raw"
+Banano,banana,crudo,89,1.1,22.8,0.3,2.6,unidad,110,base,"USDA SR Legacy, FDC 173944: Bananas, raw"
+Manzana con cáscara,,crudo,52,0.3,13.8,0.2,2.4,unidad,125,base,"USDA SR Legacy, FDC 171688: Apples, raw, with skin"
+Mango,,crudo,60,0.8,15,0.4,1.6,porción,125,base,"USDA SR Legacy, FDC 169910: Mangos, raw"
+Piña,ananá,crudo,50,0.5,13.1,0.1,1.4,porción,125,base,"USDA SR Legacy, FDC 169124: Pineapple, raw, all varieties"
+Fresas,,crudo,32,0.7,7.7,0.3,2,porción,100,base,"USDA SR Legacy, FDC 167762: Strawberries, raw"
+Chía seca,semillas de chía,crudo,486,16.5,42.1,30.7,34.4,porción,10,base,"USDA SR Legacy, FDC 170554: Seeds, chia seeds, dried"
+Almendras,,crudo,579,21.1,21.6,49.9,12.5,porción,22.5,base,"USDA SR Legacy, FDC 170567: Nuts, almonds"
+Maní tostado sin sal,cacahuate,cocido,587,24.4,21.3,49.7,8.4,porción,22.5,base,"USDA SR Legacy, FDC 173806: Peanuts, all types, dry-roasted, without salt"
+Aceite vegetal,aceite de cocina,preparado,884,0,0,100,0,cucharada,14,base,"USDA SR Legacy, FDC 167737: Oil, corn, peanut, and olive"
+Mayonesa,aderezo cremoso,preparado,680,1,0.6,74.8,0,porción,15,base,"USDA SR Legacy, FDC 171009: Salad dressing, mayonnaise, regular"
+Salsa de tomate (ketchup),,preparado,101,1,27.4,0.1,0.3,porción,15,base,"USDA SR Legacy, FDC 168556: Catsup"
+Salsa rosada,mayonesa con ketchup,preparado,395,1,13,37.5,0.2,porción,15,estimado,
+Salsa BBQ,salsa barbacoa,preparado,172,0.8,40.8,0.6,0.9,porción,15,base,"USDA SR Legacy, FDC 174523: Sauce, barbecue"
+Miel,miel de abejas,preparado,304,0.3,82.4,0,0.2,porción,10,base,"USDA SR Legacy, FDC 169640: Honey"
+Azúcar,azúcar blanca,crudo,387,0,100,0,0,porción,7.5,base,"USDA SR Legacy, FDC 169655: Sugars, granulated"
+Café negro preparado,tinto; café sin azúcar,preparado,1,0.1,0,0,0,taza,200,base,"USDA SR Legacy, FDC 171890: Beverages, coffee, brewed, prepared with tap water"
+Gaseosa de cola sin azúcar,gaseosa zero; bebida sin azúcar,preparado,0,0,0,0,0,vaso,325,estimado,
+Gaseosa de cola,gaseosa normal,preparado,42,0,10.6,0,0,vaso,325,estimado,
+Agua,,preparado,0,0,0,0,0,vaso,350,estimado,
+Cerveza regular,,preparado,43,0.5,3.5,0,0,botella o lata,330,base,"USDA SR Legacy, FDC 168746: Alcoholic beverage, beer, regular, all"
+"Proteína de suero en polvo, concentrado",whey concentrado; proteína en polvo,preparado,400,80,8,6,0,medida,35,estimado,
+"Proteína de suero en polvo, aislado",whey aislado; isolate,preparado,370,88,2,1.5,0,medida,35,estimado,
+Creatina monohidratada,,preparado,0,0,0,0,0,medida,5,estimado,
+Psyllium,psilio; fibra de psyllium,preparado,200,2,88,1,80,porción,7.5,estimado,
+"Ensalada de lechuga, tomate y pepino",ensalada básica,preparado,25,1.2,5,0.3,1.7,porción,200,estimado,
+Ensalada de repollo y zanahoria,coleslaw simple; ensalada rallada,preparado,35,1.3,7.5,0.3,2.5,porción,125,estimado,
+Ensalada con aguacate,,preparado,100,2,7,7,3.5,porción,200,estimado,
+Ensalada de atún con huevo,"atún, huevo, verduras; posible mayonesa",preparado,150,18,5,7,1.5,porción,225,estimado,
+Huevos pericos,huevo con tomate y cebolla,preparado,135,9,3,9,0.5,porción,150,estimado,
+Arepa con queso,arepa rellena/con queso,preparado,280,10,38,10,2.5,porción,125,estimado,
+Arepa con huevo,,preparado,250,9,34,9,2,porción,150,estimado,
+"Desayuno arepa, huevo, queso y aguacate",desayuno típico,preparado,220,10,20,11,3,porción,375,estimado,
+Carne molida en salsa con ensalada,carne en salsa,preparado,180,18,5,10,1.5,porción,300,estimado,
+Pollo con verduras,pollo con vegetales,preparado,130,18,6,4,2,porción,300,estimado,
+Sopa de verduras,caldo con verduras,preparado,35,1.5,6,0.8,1.2,porción,250,estimado,
+Sopa de pollo,caldo de pollo,preparado,45,5,3,1.5,0.5,porción,250,estimado,
+Arroz con pollo,"arroz, pollo y verduras",preparado,160,9,24,3.5,1.5,porción,300,estimado,
+Bandeja de fríjoles con arroz,"fríjoles, arroz, acompañantes",preparado,160,7,24,4,5,porción,425,estimado,
+Carne con arroz y ensalada,almuerzo casero,preparado,150,12,18,4.5,2,porción,425,estimado,
+Pescado con arroz y ensalada,"pescado, arroz, ensalada",preparado,130,13,16,2.5,1.5,porción,425,estimado,
+Costilla de cerdo con ensalada,costilla con vegetales,preparado,190,17,5,11,1.5,porción,350,estimado,
+Carne de res con tocineta,res envuelta/cubierta con bacon,preparado,280,25,0.5,19,0,porción,185,estimado,
+Hamburguesa con queso y tocineta,hamburguesa gourmet,preparado,270,14,24,13,1.5,porción,300,estimado,
+Pizza mixta,"pizza jamón, salami, queso y vegetales",preparado,270,12,30,11,2,tajada,115,estimado,
+Pizza colombiana,pizza estilo colombiano; ingredientes variables,preparado,280,11,32,12,2,tajada,115,estimado,
+Pancakes pequeños,panqueques,preparado,220,6,33,7,1,3 unidades pequeñas,105,estimado,
+Pastel de pollo,pastel de pollo horneado o frito,preparado,290,12,30,14,1.5,porción,125,estimado,
+Empanada de pollo,,preparado,280,10,31,13,2,unidad,100,estimado,
+Moca preparado,mocca; café con leche y chocolate,preparado,75,3,10,2.5,0.5,taza,250,estimado,
+Arroz con leche,postre de arroz con leche,preparado,89,3.3,15.5,1.5,0.1,porción,125,base,"ICBF TCAC 2018, K002: Arroz con leche"
+Spring roll,rollito primavera,preparado,200,5,25,9,2,unidad,65,estimado,
+Cerdo con salsa BBQ asiática,cerdo en salsa agridulce,preparado,230,20,10,12,0.5,porción,150,estimado,
+Pan con queso,pan y queso,preparado,300,12,38,11,2,porción,100,estimado,
+Arroz integral cocido,,cocido,123,2.7,25.6,1,1.6,taza,160,base,"USDA SR Legacy, FDC 169704: Rice, brown, long-grain, cooked"
+Arepa de choclo,,cocido,260,5,40,9,2,unidad,120,estimado,
+Patacón,,cocido,309,1.5,49.2,11.8,3.5,unidad,50,base,"USDA SR Legacy, FDC 168199: Plantains, green, fried"
+Fríjoles guisados,fríjol con hogao,cocido,140,7,18,4.5,6,taza,200,estimado,
+Quinua cocida,quinoa,cocido,120,4.4,21.3,1.9,2.8,taza,185,base,"USDA SR Legacy, FDC 168917: Quinoa, cooked"
+Arracacha cocida,,cocido,100,1,24,0.2,2,trozo,100,estimado,
+Pandebono,,cocido,330,10,40,14,0.5,unidad,50,estimado,
+Buñuelo,,cocido,360,9,38,19,0.5,unidad,50,estimado,
+Almojábana,,cocido,300,11,35,13,0.5,unidad,60,estimado,
+Pollo asado con piel,,cocido,239,27.3,0,13.6,0,presa,120,base,"USDA SR Legacy, FDC 171450: Chicken, broilers or fryers, meat and skin, cooked, roasted"
+Chorizo,,cocido,310,15,3,27,0,unidad,70,estimado,
+Salchicha,,cocido,290,11,3,26,0,unidad,40,estimado,
+Tilapia cocida,mojarra; pescado,cocido,128,26.1,0,2.6,0,filete,150,base,"USDA SR Legacy, FDC 175177: Fish, tilapia, cooked, dry heat"
+Pescado frito,mojarra frita,cocido,230,22,5,13,0,porción,200,estimado,
+Camarones cocidos,,cocido,99,24,0.2,0.3,0,porción,100,base,"USDA SR Legacy, FDC 175180: Crustaceans, shrimp, cooked"
+Clara de huevo cruda,,crudo,52,10.9,0.7,0.2,0,unidad,33,base,"USDA SR Legacy, FDC 172183: Egg, white, raw, fresh"
+Jamón de cerdo o pavo,,preparado,120,17,3,4.5,0,tajada,20,estimado,
+Leche deslactosada semidescremada,,preparado,46,3.3,4.8,1.5,0,vaso,240,estimado,
+Yogur griego natural entero sin azúcar,,preparado,97,9,4,5,0,taza,170,base,"USDA SR Legacy, FDC 171304: Yogurt, Greek, plain, whole milk"
+Yogur griego 0% sin azúcar,,preparado,59,10.2,3.6,0.4,0,taza,170,base,"USDA SR Legacy, FDC 170894: Yogurt, Greek, plain, nonfat"
+Kumis sin azúcar,,preparado,60,3.2,4.5,3.2,0,vaso,200,estimado,
+Quesito,queso fresco colombiano,preparado,180,14,3,13,0,porción,40,estimado,
+Queso costeño,,preparado,330,20,2,27,0,porción,30,estimado,
+Queso doble crema,,preparado,300,20,3,24,0,tajada,30,estimado,
+Queso cottage,,preparado,98,11.1,3.4,4.3,0,taza,210,base,"USDA SR Legacy, FDC 172179: Cheese, cottage, creamed, large or small curd"
+Mantequilla,,preparado,717,0.8,0.1,81.1,0,cucharadita,5,base,"USDA SR Legacy, FDC 173410: Butter, salted"
+Mantequilla de maní,mantequilla de cacahuate,preparado,588,21.9,24,49.5,5.7,cucharada,16,base,"USDA SR Legacy, FDC 174294: Peanut Butter, smooth"
+Nueces de nogal,,crudo,654,15.2,13.7,65.2,6.7,puñado,30,base,"USDA SR Legacy, FDC 170187: Nuts, walnuts, english"
+Habichuela cocida,,cocido,35,1.9,7.9,0.3,3.2,taza,125,base,"USDA SR Legacy, FDC 169141: Beans, snap, green, cooked, boiled, drained, without salt"
+Espinaca cruda,,crudo,23,2.9,3.6,0.4,2.2,taza,30,base,"USDA SR Legacy, FDC 168462: Spinach, raw"
+Ahuyama cocida,zapallo,cocido,20,0.7,4.9,0.1,1.1,taza,245,base,"USDA SR Legacy, FDC 168449: Pumpkin, cooked, boiled, drained, without salt"
+Kiwi,,crudo,61,1.1,14.7,0.5,3,unidad,75,base,"USDA SR Legacy, FDC 168153: Kiwifruit, green, raw"
+Moras,,crudo,43,1.4,9.6,0.5,5.3,taza,140,base,"USDA SR Legacy, FDC 173946: Blackberries, raw"
+Guayaba,,crudo,68,2.5,14.3,0.9,5.4,unidad,90,base,"USDA SR Legacy, FDC 173044: Guavas, common, raw"
+Naranja,,crudo,47,0.9,11.8,0.1,2.4,unidad,130,base,"USDA SR Legacy, FDC 169097: Oranges, raw, all commercial varieties"
+Mandarina,,crudo,53,0.8,13.3,0.3,1.8,unidad,90,base,"USDA SR Legacy, FDC 169105: Tangerines, (mandarin oranges), raw"
+Uvas,,crudo,69,0.7,18.1,0.2,0.9,taza,150,base,"USDA SR Legacy, FDC 174683: Grapes, red or green (European type, such as Thompson seedless), raw"
+Lulo (pulpa),,crudo,25,0.4,5.9,0.2,1.1,unidad,80,base,"USDA SR Legacy, FDC 167790: Naranjilla (lulo) pulp, frozen, unsweetened"
+Maracuyá (pulpa),,crudo,97,2.2,23.4,0.7,10.4,unidad,35,base,"USDA SR Legacy, FDC 169108: Passion-fruit, (granadilla), purple, raw"
+Café con leche entera (sin azúcar),,preparado,30,1.6,2.4,1.6,0,taza,240,estimado,
+Jugo de naranja natural,,preparado,45,0.7,10.4,0.2,0.2,vaso,250,base,"USDA SR Legacy, FDC 169098: Orange juice, raw"
+Jugo de fruta en agua con azúcar,jugo en agua,preparado,45,0.2,11,0,0.3,vaso,300,estimado,
+Aguapanela,,preparado,40,0,10,0,0,vaso,240,estimado,
+Chocolate en leche (taza),chocolate con leche,preparado,90,3.3,10,4,0.5,taza,240,estimado,
+Panela,,preparado,350,0.4,90,0.1,0,trozo,20,estimado,
+Arequipe,dulce de leche,preparado,315,6.8,55.4,7.3,0,cucharada,20,base,"USDA SR Legacy, FDC 173461: Dulce de Leche"
+Ajiaco con pollo (sin crema),sopa de pollo con papa,preparado,90,6,10,2.5,1.2,plato,450,estimado,
+Sancocho de gallina,sopa de gallina,preparado,70,5,8,2,1,plato,450,estimado,
+Mondongo,sopa de mondongo,preparado,90,7,6,4,1,plato,450,estimado,
+Caldo de costilla,,preparado,50,4,3,2.5,0.3,plato,350,estimado,
+Changua,,preparado,60,4,3,3.5,0,plato,350,estimado,
+Bandeja paisa (plato completo),,preparado,215,9,18,12,3,plato,700,estimado,
+Calentado,,preparado,180,6,25,6,4,porción,250,estimado,
+Tamal tolimense,,preparado,180,7,18,9,2,unidad,450,estimado,
+Lechona,,preparado,260,15,15,16,0.5,porción,300,estimado,
+Sudado de pollo con papa,,preparado,110,9,8,4.5,1,plato,400,estimado,

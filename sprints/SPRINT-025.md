@@ -139,7 +139,7 @@ instead of from a conversation, so a complete 14-day intake log can start.
 
 ### Foods (FL-01 and FL-02)
 
-- **FL-01 Seed.** A versioned migration loads the seed of about 115 local
+- **FL-01 Seed.** A versioned migration loads the seed of local
   foods and dishes: values per 100 g of energy, protein, carbohydrate, fat and
   fibre, typical portion, aliases and source. The seed changes only by a new
   migration, and it is merged only after this review (owner, 2026-12-21):
@@ -149,8 +149,17 @@ instead of from a conversation, so a complete 14-day intake log can start.
   - an automatic check compares the energy with the one calculated from
     protein, carbohydrate and fat, and looks for duplicates, missing values
     and impossible portions;
-  - the owner compares with the source the 20 foods eaten most often and
-    every food the check marks.
+  - every row with a code of the national composition table (ICBF TCAC 2018),
+    read from a scanned document, is compared with its page before the seed is
+    loaded, and the owner compares every food the check marks. Rows with a
+    code of USDA SR Legacy are copied from its published data file. This
+    replaces comparing the 20 foods eaten most often (owner, 2026-12-21).
+
+  `seed/0002_alimentos.csv` holds 172 foods: 75 from USDA SR Legacy, 23 from
+  ICBF and 74 estimates. The check gives no error and no doubt. The owner
+  approved it on 2026-12-21; the comparison of the ICBF rows is pending and
+  the seed is not loaded. Labelled products are not in it; they are created as
+  own foods (FL-02).
 - **FL-02 Own foods.** **Given** a label or an estimate, **when** a food is
   created, **then** it is stored per 100 g with source `etiqueta`, `propio` or
   `estimado`, and can be corrected. A correction never changes past entries.
