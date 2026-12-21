@@ -38,6 +38,9 @@ Confirmed when the owner approves this Sprint:
 - **Registered only from the phone (owner, 2026-12-21).** The owner always
   carries the phone and logs everything there. The web is used once, to add
   the connector, and otherwise only to consult from the laptop.
+- **One door writes.** Only the connector writes, with the owner's sign-in.
+  The REST API is read-only: its token is fixed, so a leak could show the log
+  but never change it, and the project threads only need to read.
 - **Connector proven first (owner, 2026-12-21).** The connector is the only
   public door that writes and the only part of the design not yet tried on
   the platform, so a disposable proof comes before any other work (FL-00).
@@ -110,8 +113,8 @@ instead of from a conversation, so a complete 14-day intake log can start.
     `<food-log-role>`, so what is proven is what is later used. Its code stays
     outside the repository; the Caddy route is versioned.
   - **Passes when** the owner adds the connector once on the web, signs in
-    through Keycloak and from then on gets the text using only the phone; the connection still works
-    after the access token expires; and a call without a token, with an
+    through Keycloak and from then on gets the text using only the phone; the
+    connection still works after the access token expires; and a call without a token, with an
     expired token, for another audience, or from an account without the role
     is refused.
   - The result records whether Cloudflare let the connector through without
@@ -144,14 +147,14 @@ instead of from a conversation, so a complete 14-day intake log can start.
 - **FL-04 Confirmed or estimated amount.** Each entry says whether its grams
   are confirmed (weighed or from a label) or estimated. Every total also
   shows how much of it comes from an estimated amount or source.
-- **FL-05 Retries.** **Given** the same idempotency key and token, **when**
+- **FL-05 Retries.** **Given** the same idempotency key and identity, **when**
   the same content arrives again, **then** the first answer is returned and
-  nothing is created; with other content, the answer is `409`. Keys are kept
-  30 days. The REST header and the connector argument are required.
+  nothing is created; with other content, the call is refused. Keys are
+  kept 30 days, and the key is a required argument of `registrar_comida`.
 - **FL-06 Correct and delete.** Grams, meal, date and time can be corrected,
   with recalculation. A deleted entry disappears from every query and total,
   can be restored for 30 days, and is then removed.
-- **FL-07 Integrity only.** The server refuses, with `400` and the field name,
+- **FL-07 Integrity only.** The server refuses, naming the field,
   only what would break the data: a missing or wrongly typed field, grams or
   weight not above 0, a negative nutrient, a date that does not exist, an
   unknown food or meal, and texts above 2,000 characters. It does not judge
@@ -188,24 +191,21 @@ instead of from a conversation, so a complete 14-day intake log can start.
 
 ### Doors (FL-12 to FL-14)
 
-- **FL-12 REST API.** JSON under `/api/v1/`, with units in the field names:
+- **FL-12 REST API, read-only.** JSON under `/api/v1/`, with units in the field names:
 
   | Method and path | Purpose |
   |---|---|
   | `GET /alimentos?q=` | Search foods |
-  | `POST /alimentos`, `PATCH /alimentos/{id}` | Create or correct an own food |
-  | `POST /entradas` | Register a confirmed list |
   | `GET /entradas?desde=&hasta=&q=&comida=` | Search entries; `page_size` up to 100 |
-  | `PATCH /entradas/{id}`, `DELETE /entradas/{id}` | Correct or delete |
-  | `POST /entradas/{id}/restaurar` | Restore a deleted entry |
-  | `GET /dias/{fecha}`, `PUT /dias/{fecha}` | Read a day; set weight and note |
-  | `GET /dia-activo`, `POST /dia-activo/nuevo` | Read the active day; open a new one |
+  | `GET /dias/{fecha}` | Read a day |
+  | `GET /dia-activo` | Read the active day |
   | `GET /resumen?desde=&hasta=` | Totals and average of a range |
   | `GET /export.csv?desde=&hasta=` | Entries as CSV |
   | `GET /metas` | Goals |
 
-  Errors: `400` with the field, `401`, `403`, `404`, `409`. The API accepts
-  only `<rest-token>`.
+  Errors: `400` with the field, `401`, `404`, and `405` for any method other
+  than `GET`. The API accepts only `<rest-token>` and reaches MariaDB with a
+  user that can only read.
 - **FL-13 Connector.** A remote MCP server at `/mcp`, over the same rules as
   the API, with the tools `buscar_alimento`, `crear_alimento`,
   `corregir_alimento`, `registrar_comida`, `corregir_entrada`,
@@ -227,8 +227,8 @@ instead of from a conversation, so a complete 14-day intake log can start.
 
 ### Trust and operation (FL-15 and FL-16)
 
-- **FL-15 Audit.** Every write stores the time, the door and identity that
-  made it, the entity, and its values before and after. Entries keep the
+- **FL-15 Audit.** Every write stores the time, the identity that made it,
+  the entity, and its values before and after. Entries keep the
   owner's words in `texto_original`. The audit is not writable or readable
   through either door.
 - **FL-16 Metrics.** Entries per day, share of estimated entries,
@@ -247,7 +247,7 @@ food never rewrites the past.
 | `entrada` | Date, time, meal, optional food, name, grams, nutrients, source, confirmed amount, `texto_original`, author, deletion time |
 | `dia` | Date, opening and closing times, weight, note |
 | `idempotencia` | Key, identity, content hash, answer, creation time |
-| `auditoria` | Time, door, identity, action, entity, before and after as JSON |
+| `auditoria` | Time, identity, action, entity, before and after as JSON |
 | `migracion` | Applied schema and seed versions |
 
 ## Architecture and security contracts
@@ -256,8 +256,8 @@ food never rewrites the past.
   image pinned by digest, packages pinned by hash, non-root user, read-only
   root file system, `cap_drop: ALL`, `no-new-privileges`, memory and PID
   limits, no published port. It keeps no state outside MariaDB.
-- Its own database and least-privilege user, created by a script that
-  follows `operation/paperless-db-create.sh`. The runtime user cannot
+- Its own database and least-privilege users, created by a script that
+  follows `operation/paperless-db-create.sh`. The connector user cannot
   change the schema; migrations run as a separate command with their own
   user.
 - Networks: `homelab07-internal` for MariaDB and the Keycloak signature keys,
@@ -311,7 +311,8 @@ owner to the assistant's project and to its follow-up skill:
   - the connector is added on the web, signs in through Keycloak and works
     from the phone; another account is refused;
   - a list of 3 foods is registered, corrected, deleted and restored through
-    each door;
+    the connector, and read through the REST API;
+  - a write attempted through the REST API is refused;
   - logs and metrics hold no food, amount, weight, note or token;
   - a restore of the backup into a disposable MariaDB returns every table
     with the same row counts.
